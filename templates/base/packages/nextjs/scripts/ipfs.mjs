@@ -1,48 +1,62 @@
 // Builds the static export and uploads `out/` to BuidlGuidl IPFS (`yarn ipfs`).
 import { spawn, spawnSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const UPLOAD_URL = "https://upload.bgipfs.com";
 const GATEWAY_URL = "https://community.bgipfs.com/ipfs";
-const shell = process.platform === "win32";
 
-const fail = message => {
-  console.error(`❌ ${message}`);
+// Windows needs a shell to find yarn, and Node 24+ deprecates an args array with a shell (DEP0190)
+const yarnCommand = args =>
+  process.platform === "win32" ? [`yarn ${args.join(" ")}`, [], true] : ["yarn", args, false];
+
+const fail = (message, error) => {
+  console.error(`❌ ${message}${error ? `: ${error.message}` : ""}`);
   process.exit(1);
 };
 
-const yarn = (args, env = {}) => {
-  const { status } = spawnSync("yarn", args, { stdio: "inherit", env: { ...process.env, ...env }, shell });
-  return status === 0;
+const runYarn = (args, failMessage, env = {}) => {
+  const [command, commandArgs, shell] = yarnCommand(args);
+  const { status, error } = spawnSync(command, commandArgs, {
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+    shell,
+  });
+  if (status !== 0) fail(failMessage, error);
 };
 
-// `next dev` keeps route types in .next/dev/types, and the build type-checks them:
-// a route deleted since the last dev run fails the build with TS2307.
-rmSync(".next/dev/types", { recursive: true, force: true });
+// Next's default type check (`experimental.useTypeScriptCli`) includes .next/dev/types, so a route deleted
+// since the last `next dev` fails the build with TS2307.
+try {
+  rmSync(".next/dev/types", { recursive: true, force: true });
+} catch (error) {
+  console.warn(`⚠️  Could not delete .next/dev/types: ${error.message}`);
+}
 
-if (!process.env.NEXT_PUBLIC_PRODUCTION_URL?.trim()) {
+runYarn(["build"], "Build failed", { NEXT_PUBLIC_IPFS_BUILD: "true" });
+
+// Checked in the build output because the URL can come from the shell, an env file or Vercel
+if (existsSync("out/index.html") && /content="https?:\/\/localhost[:/"]/.test(readFileSync("out/index.html", "utf8"))) {
   console.warn(
-    "⚠️  NEXT_PUBLIC_PRODUCTION_URL is not set, so Open Graph and Twitter metadata will point at localhost.\n" +
-      '   Set it to the site\'s final URL, e.g. NEXT_PUBLIC_PRODUCTION_URL="https://myapp.eth.limo" yarn ipfs\n',
+    "⚠️  Open Graph and Twitter metadata point at localhost. Set NEXT_PUBLIC_PRODUCTION_URL in .env.local to the site's final URL.",
   );
 }
 
-if (!yarn(["build"], { NEXT_PUBLIC_IPFS_BUILD: "true" })) fail("Build failed");
-if (!yarn(["bgipfs", "upload", "config", "init", "-u", UPLOAD_URL])) fail("Upload config failed");
+runYarn(["bgipfs", "upload", "config", "init", "-u", UPLOAD_URL], "Upload config failed");
 
-// stdout is echoed while it's read for the CID, so bgipfs's keystore password
-// prompt stays visible (a `$(...)` capture used to hide it).
-const upload = spawn("yarn", ["bgipfs", "upload", "out"], { stdio: ["inherit", "pipe", "inherit"], shell });
+// The output is echoed while it's read for the CID, so bgipfs's keystore password prompt stays visible.
+// stderr goes through a pipe too, to keep it in order with stdout.
+const [command, commandArgs, shell] = yarnCommand(["bgipfs", "upload", "out"]);
+const upload = spawn(command, commandArgs, { stdio: ["inherit", "pipe", "pipe"], shell });
 let output = "";
 upload.stdout.on("data", chunk => {
   process.stdout.write(chunk);
   output += chunk;
 });
-upload.on("error", () => fail("Upload failed"));
+upload.stderr.on("data", chunk => process.stderr.write(chunk));
+upload.on("error", error => fail("Upload failed", error));
 upload.on("close", code => {
+  // FORCE_COLOR adds ANSI codes
   const cid = output.replace(/\x1b\[[0-9;]*m/g, "").match(/CID: (\S+)/)?.[1];
-  if (!cid) fail("Upload failed");
+  if (code !== 0 || !cid) fail("Upload failed");
   console.log(`🚀 Upload complete! Your site is now available at: ${GATEWAY_URL}/${cid}`);
-  // bgipfs prints the CID and still exits 1 when some of the configured nodes failed
-  if (code !== 0) fail("Upload finished with errors (see above)");
 });
