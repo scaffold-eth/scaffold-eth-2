@@ -5,3 +5,23 @@
 # Exclude again what the Vercel CLI excludes by default
 .env.local
 .env.*.local
+
+# Agent and editor configs, which can hold tokens
+.agents
+.claude
+.codex
+.cursor
+.gemini
+.mcp.json
+.opencode
+.vscode
+opencode.json
+
+# Not needed to build packages/nextjs
+packages/foundry/broadcast
+packages/foundry/cache
+packages/foundry/lib
+packages/foundry/out
+packages/hardhat/artifacts
+packages/hardhat/cache
+packages/hardhat/types
