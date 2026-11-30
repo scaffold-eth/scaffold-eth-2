@@ -1,5 +1,11 @@
 # create-eth
 
+## 3.0.0-beta.0
+
+### Major Changes
+
+- ad12187: create-eth now lives in the [scaffold-eth-2](https://github.com/scaffold-eth/scaffold-eth-2) repository. The `npx create-eth@latest` command and the generated projects work the same way.
+
 ## 2.1.0
 
 ### Better feedback for coding agents and CLI workflows

@@ -4,5 +4,7 @@
   "initialVersions": {
     "create-eth": "2.1.0"
   },
-  "changesets": []
+  "changesets": [
+    "move-to-scaffold-eth-2"
+  ]
 }
