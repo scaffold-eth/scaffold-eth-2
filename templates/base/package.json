@@ -15,7 +15,7 @@
     "next:build": "yarn workspace @se-2/nextjs build",
     "next:serve": "yarn workspace @se-2/nextjs serve",
     "format": "yarn next:format",
-    "postinstall": "husky install",
+    "postinstall": "husky",
     "precommit": "lint-staged",
     "vercel": "yarn workspace @se-2/nextjs vercel",
     "vercel:yolo": "yarn workspace @se-2/nextjs vercel:yolo",
@@ -31,6 +31,6 @@
     "@coinbase/cdp-sdk": "1.52.0"
   },
   "engines": {
-    "node": ">=20.18.3"
+    "node": ">=22.13.0"
   }
 }
