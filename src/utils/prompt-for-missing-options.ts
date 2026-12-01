@@ -10,6 +10,7 @@ const defaultOptions = {
   dev: false,
   externalExtension: null,
   help: false,
+  agents: [],
 } as const satisfies RawOptions;
 
 export async function promptForMissingOptions(
@@ -46,6 +47,7 @@ export async function promptForMissingOptions(
     dev: options.dev ?? defaultOptions.dev,
     solidityFramework: solidityFramework === "none" ? null : solidityFramework,
     externalExtension: options.externalExtension,
+    agents: options.agents,
   };
 
   return mergedOptions;

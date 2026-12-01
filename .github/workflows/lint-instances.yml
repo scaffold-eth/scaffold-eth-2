@@ -83,6 +83,16 @@ jobs:
         if: matrix.config == 'no_solidity_framework_with_extension'
         run: yarn cli new_project_no_solidity_framework_with_extension -s none -e scaffold-eth/create-eth-extensions:example
 
+      - name: Verify agent skills and initial commit
+        working-directory: new_project_${{ matrix.config }}
+        run: |
+          test -f skills-lock.json
+          agents_count=$(find -L .agents/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
+          claude_count=$(find -L .claude/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
+          test "$agents_count" -ge 29
+          test "$agents_count" -eq "$claude_count"
+          test -z "$(git status --short)"
+
       - name: Run chain and deploy
         working-directory: new_project_${{ matrix.config }}
         if: matrix.config == 'hardhat' || matrix.config == 'foundry' || matrix.config == 'hardhat_with_extension' || matrix.config == 'foundry_with_extension'

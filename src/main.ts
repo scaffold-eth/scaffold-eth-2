@@ -4,6 +4,7 @@ import {
   createFirstGitCommit,
   prettierFormat,
   installPackages,
+  linkAgentSkills,
 } from "./tasks";
 import type { Options } from "./types";
 import { renderOutroMessage } from "./utils/render-outro-message";
@@ -58,6 +59,11 @@ export async function createProject(options: Options) {
           }
           return false;
         },
+      },
+      {
+        title: "🤖 Linking agent skills",
+        task: (_, task) => linkAgentSkills(targetDirectory, options.agents, task),
+        rendererOptions: { persistentOutput: true },
       },
       {
         title: `📡 Initializing Git repository${options.solidityFramework === SOLIDITY_FRAMEWORKS.FOUNDRY ? " and submodules" : ""}`,

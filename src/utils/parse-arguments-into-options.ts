@@ -25,6 +25,9 @@ export async function parseArgumentsIntoOptions(
       "--extension": String,
       "-e": "--extension",
 
+      "--agent": [String],
+      "-a": "--agent",
+
       "--help": Boolean,
       "-h": "--help",
     },
@@ -38,6 +41,16 @@ export async function parseArgumentsIntoOptions(
   const dev = args["--dev"] ?? false; // info: use false avoid asking user
 
   const help = args["--help"] ?? false;
+
+  // accepts repeated and comma-separated values: `-a roo -a windsurf` or `-a roo,windsurf`
+  const agents = [
+    ...new Set(
+      (args["--agent"] ?? [])
+        .flatMap(value => value.split(","))
+        .map(agent => agent.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
 
   let project: string | null = args._[0] ?? null;
 
@@ -133,6 +146,7 @@ export async function parseArgumentsIntoOptions(
       externalExtension: extension,
       help,
       solidityFramework: solidityFramework as RawOptions["solidityFramework"],
+      agents,
     },
     solidityFrameworkChoices,
   };

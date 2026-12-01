@@ -1254,6 +1254,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@vercel/detect-agent@npm:^1.2.7":
+  version: 1.2.7
+  resolution: "@vercel/detect-agent@npm:1.2.7"
+  checksum: 10/0c25f3839d2b7ce4a46927ea29f9e83832b297b3473aad3915c387ecd09b3c480d6488713a17ed9d29c3e7b8fba2bc1dbd724c0e736d822c57ce2bf351319fc9
+  languageName: node
+  linkType: hard
+
 "@voxpelli/semver-set@npm:^3.0.0":
   version: 3.0.0
   resolution: "@voxpelli/semver-set@npm:3.0.0"
@@ -1717,6 +1724,7 @@ __metadata:
     "@types/node": "npm:^22.19.19"
     "@types/semver": "npm:^7.7.1"
     "@types/validate-npm-package-name": "npm:^4.0.2"
+    "@vercel/detect-agent": "npm:^1.2.7"
     arg: "npm:^5.0.2"
     chalk: "npm:^5.6.2"
     eslint: "npm:^9.39.4"
