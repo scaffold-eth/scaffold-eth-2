@@ -37,7 +37,19 @@ What a static export can't serve:
 
 ## Vercel
 
-`yarn vercel` (preview) or `yarn vercel --prod`, after `yarn vercel:login`. Vercel sets `VERCEL_PROJECT_PRODUCTION_URL`, so metadata gets the right origin without extra config. `yarn vercel:yolo --prod` ships even with TypeScript errors (`NEXT_PUBLIC_IGNORE_BUILD_ERROR=true`): use it only when the user asks for it.
+```bash
+yarn vercel        # deploy: preview, except the first deploy of a new project, which goes to production
+yarn vercel --prod # production deploy
+```
+
+The user runs `yarn vercel:login` first. `yarn vercel` links the repo root to a Vercel project and sets its Root Directory to `packages/nextjs`. Any other command goes to the Vercel CLI, with paths relative to the repo root (`yarn vercel logs <url>`).
+
+- **Without a terminal:** the first run (or `yarn vercel link`) needs `--yes`, plus `--scope <team>` if the account has more than one. `--yes` links an existing project that has the same name as the repo folder and changes its settings without asking, so check first that `yarn vercel project inspect <folder-name> --scope <team>` finds no project, or that the user wants that one.
+- **"Nothing was deployed":** the linked project already has deployments and builds from another folder. Ask the user before rerunning with `--yes`.
+- **Env vars:** `.env.local` isn't uploaded, so a key set only there falls back to the shared default. Before the first deploy, run `yarn vercel link` (same flags as above) and add each `NEXT_PUBLIC_*` with `echo "<value>" | yarn vercel env add <NAME> production,preview`; values added later need a new deploy. `yarn vercel env pull packages/nextjs/.env.local` overwrites that file; without the path it writes to the repo root, where Next.js doesn't read it.
+- **Upload:** only `packages/nextjs` and the root Yarn files (`.vercelignore`), so a frontend that imports from a sibling package builds locally but not with `yarn vercel`.
+- **Metadata:** Vercel sets `VERCEL_PROJECT_PRODUCTION_URL`, so it gets the right origin without extra config.
+- `yarn vercel:yolo --prod` ships even with TypeScript errors (`NEXT_PUBLIC_IGNORE_BUILD_ERROR=true`): use it only when the user asks for it.
 
 ## ENS
 
@@ -50,5 +62,5 @@ Run each check and report what you saw:
 1. `grep -rnE "Scaffold-ETH|scaffold-eth/se-2|buidlguidl.com" packages/nextjs/app packages/nextjs/components packages/nextjs/public/manifest.json packages/nextjs/utils/scaffold-eth/getMetadata.ts README.md` shows only defaults the user chose to keep (e.g. on `/debug`), and `favicon.png`, `logo.svg` and `thumbnail.jpg` were replaced or kept on purpose
 2. IPFS: `index.html`, `debug/index.html` and `blockexplorer/index.html` exist in `packages/nextjs/out/` (one `index.html` per route), and `grep -o 'og:image" content="[^"]*' packages/nextjs/out/index.html` shows the production origin, not `localhost`
 3. IPFS: the CID is reported. A CID unchanged from the previous release means the uploaded bytes are identical: recheck the build before blaming gateway caching
-4. Both `<site>/` and `<site>/debug/` return 200 (`curl -s -o /dev/null -w "%{http_code}" -L <url>`), where `<site>` is `https://community.bgipfs.com/ipfs/<CID>` or the Vercel URL: a working root doesn't prove the other routes resolve
+4. Both `<site>/` and `<site>/debug/` return 200 (`curl -s -o /dev/null -w "%{http_code}" -L <url>`), where `<site>` is `https://community.bgipfs.com/ipfs/<CID>` or the Vercel URL: a working root doesn't prove the other routes resolve. Check the `<title>` too: preview URLs are usually behind Vercel's login page, which also returns 200 with `-L`
 5. ENS: the name's contenthash resolves to the approved CID, and the site loads through an ENS gateway (`https://<name>.eth.limo`)
