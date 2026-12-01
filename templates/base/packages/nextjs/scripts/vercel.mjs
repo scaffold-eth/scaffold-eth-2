@@ -1,5 +1,6 @@
-// Deploys from the monorepo root so Vercel installs with the root yarn.lock, resolutions and .yarnrc.yml.
-// The Vercel project builds packages/nextjs (its Root Directory). Arguments are passed to `vercel deploy`.
+// `yarn vercel` is the Vercel CLI, run at the monorepo root: `yarn vercel --prod`, `yarn vercel env pull`, `yarn vercel logs`.
+// A deploy first makes sure the Vercel project builds packages/nextjs (its Root Directory), so Vercel installs with
+// the root yarn.lock, resolutions and .yarnrc.yml.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,6 +23,14 @@ const vercel = (cliArgs, stdout = "inherit") => {
   if (result.status !== 0) process.exit(result.status ?? 1);
   return result.stdout;
 };
+
+// Like the CLI itself: no command, or flags only, means deploy. Any other command goes straight to the CLI.
+const isDeploy = !args[0] || args[0] === "deploy" || args[0].startsWith("-");
+if (!isDeploy || ["--help", "-h", "--version", "-v"].some(flag => args.includes(flag))) {
+  vercel(args);
+  process.exit(0);
+}
+const deployArgs = args[0] === "deploy" ? args.slice(1) : args;
 
 // The user's flags that pick the account, team and project, in `--flag value` or `--flag=value` form
 const pickFlags = flags =>
@@ -55,4 +64,4 @@ if (rootDirectory !== "packages/nextjs" || framework !== "nextjs") {
   vercel(["project", "update", ...project, ...settings, "--yes", ...account]);
 }
 
-vercel(["deploy", ...args]);
+vercel(["deploy", "--build-env", "VERCEL_TELEMETRY_DISABLED=1", ...deployArgs]);
