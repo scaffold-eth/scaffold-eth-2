@@ -7,6 +7,8 @@
 !/.yarn
 /.yarn/*
 !/.yarn/releases
+!/.yarn/patches
+!/.yarn/plugins
 !/packages
 /packages/*/*
 !/packages/*/package.json
@@ -20,3 +22,6 @@ node_modules
 .env.local
 .env.*.local
 .DS_Store
+# Local output, and the bgipfs config that can hold an API key
+/packages/nextjs/out
+/packages/nextjs/ipfs-upload.config.json

@@ -1,4 +1,5 @@
-// `yarn vercel` is the Vercel CLI, run at the monorepo root: `yarn vercel --prod`, `yarn vercel env pull`, `yarn vercel logs`.
+// `yarn vercel` is the Vercel CLI, run at the monorepo root: `yarn vercel --prod`, `yarn vercel env ls`, `yarn vercel logs`.
+// Paths are relative to the root too: `yarn vercel env pull packages/nextjs/.env.local`.
 // A deploy first makes sure the Vercel project builds packages/nextjs (its Root Directory), so Vercel installs with
 // the root yarn.lock, resolutions and .yarnrc.yml.
 import { spawnSync } from "node:child_process";
@@ -13,11 +14,11 @@ const args = process.argv.slice(2);
 const yes = args.includes("--yes") || args.includes("-y");
 
 // Runs the CLI at the repo root and exits on failure. With stdout "pipe" it returns the CLI's stdout.
-// Without a terminal the CLI gets no stdin, because it can wait forever on a pipe that stays open.
-const vercel = (cliArgs, stdout = "inherit") => {
+// Without a terminal, deploys get no stdin because the CLI can wait forever on a pipe that stays open.
+const vercel = (cliArgs, stdout = "inherit", stdin = isatty(0) ? "inherit" : "ignore") => {
   const result = spawnSync(process.execPath, [vercelCli, ...cliArgs], {
     cwd: repoRoot,
-    stdio: [isatty(0) ? "inherit" : "ignore", stdout, "inherit"],
+    stdio: [stdin, stdout, "inherit"],
     encoding: "utf8",
   });
   if (result.status !== 0) process.exit(result.status ?? 1);
@@ -26,8 +27,10 @@ const vercel = (cliArgs, stdout = "inherit") => {
 
 // Like the CLI itself: no command, or flags only, means deploy. Any other command goes straight to the CLI.
 const isDeploy = !args[0] || args[0] === "deploy" || args[0].startsWith("-");
-if (!isDeploy || ["--help", "-h", "--version", "-v"].some(flag => args.includes(flag))) {
-  vercel(args);
+// Help and dry runs change nothing, so they skip the link and the settings check.
+if (!isDeploy || ["--help", "-h", "--version", "-v", "--dry"].some(flag => args.includes(flag))) {
+  // Other commands can read stdin: `echo value | yarn vercel env add NAME production`
+  vercel(args, "inherit", isDeploy ? undefined : "inherit");
   process.exit(0);
 }
 const deployArgs = args[0] === "deploy" ? args.slice(1) : args;
