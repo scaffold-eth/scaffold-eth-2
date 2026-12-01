@@ -1,27 +1,22 @@
-# `yarn vercel` uploads the whole repo, but only packages/nextjs needs its env files (other packages hold keys)
-.env*
-!.env.example
-!packages/nextjs/**/.env*
+# `yarn vercel` uploads from the repo root, and the Vercel CLI does not read .gitignore.
+# Upload only what the frontend build needs: everything else stays on this machine.
+/*
+!/package.json
+!/yarn.lock
+!/.yarnrc.yml
+!/.yarn
+/.yarn/*
+!/.yarn/releases
+!/packages
+/packages/*/*
+!/packages/*/package.json
+# packages/foundry copies this file in its postinstall
+!/packages/*/.env.example
+!/packages/nextjs/*
 # Exclude again what the Vercel CLI excludes by default
+node_modules
+.next
+.vercel
 .env.local
 .env.*.local
-
-# Agent and editor configs, which can hold tokens
-.agents
-.claude
-.codex
-.cursor
-.gemini
-.mcp.json
-.opencode
-.vscode
-opencode.json
-
-# Not needed to build packages/nextjs
-packages/foundry/broadcast
-packages/foundry/cache
-packages/foundry/lib
-packages/foundry/out
-packages/hardhat/artifacts
-packages/hardhat/cache
-packages/hardhat/types
+.DS_Store
