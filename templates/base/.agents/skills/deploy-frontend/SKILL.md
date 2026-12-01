@@ -19,18 +19,16 @@ This skill assumes a Scaffold-ETH 2 project (`packages/nextjs/scaffold.config.ts
 ## IPFS
 
 ```bash
-cd packages/nextjs
-rm -rf .next/dev/types # route types from an earlier `next dev` fail the build (TS2307) if a route was deleted
-NEXT_PUBLIC_PRODUCTION_URL="https://<production-domain>" yarn ipfs
+NEXT_PUBLIC_PRODUCTION_URL="https://<production-domain>" yarn ipfs # or set it in packages/nextjs/.env.local
 ```
 
-`yarn ipfs` builds the static export (`NEXT_PUBLIC_IPFS_BUILD=true` turns it on in `next.config.ts`), uploads `out/` to BuidlGuidl IPFS and prints `https://community.bgipfs.com/ipfs/<CID>` after `🚀 Upload complete`. Without `NEXT_PUBLIC_PRODUCTION_URL`, Open Graph and Twitter metadata point at `http://localhost:3000` (`utils/scaffold-eth/getMetadata.ts`).
+`yarn ipfs` builds the static export (`NEXT_PUBLIC_IPFS_BUILD=true` turns it on in `next.config.ts`), uploads `packages/nextjs/out/` to BuidlGuidl IPFS and prints `https://community.bgipfs.com/ipfs/<CID>` after `🚀 Upload complete`. `NEXT_PUBLIC_PRODUCTION_URL` is the site's stable domain (e.g. `https://myapp.eth.limo`), not the gateway URL, whose CID comes from the build. Without it, Open Graph and Twitter metadata point at localhost: `yarn ipfs` warns but uploads anyway.
 
 The upload needs a bgipfs API key (https://www.bgipfs.com) or a per-upload USDC payment; without either it fails with "Payment required". Never set either up yourself, enter keys or pay: hand the setup to the user (`yarn bgipfs upload config init --help` in `packages/nextjs`). What trips it up:
 
 - `config init` never overwrites an existing `ipfs-upload.config.json`, and `yarn ipfs` creates one without payment on its first run: move that file aside before running `config init` again.
-- `yarn ipfs` captures the upload output, so bgipfs can't prompt: paying from a keystore needs `BGIPFS_KEYSTORE_PASSWORD` exported in the same shell.
-- "The configured payment was not accepted" charges nothing and is often a temporary settlement error: retry the upload step (`yarn bgipfs upload out`, no rebuild needed) a few times, a short wait apart, and report it to the user if it keeps failing instead of changing the setup.
+- Paying from a keystore prompts for its password (unless `BGIPFS_KEYSTORE_PASSWORD` is set), so the user runs `yarn ipfs` in their own terminal.
+- "The configured payment was not accepted" charges nothing and is often a temporary settlement error: retry the upload step (`yarn bgipfs upload out` in `packages/nextjs`, no rebuild needed) a few times, a short wait apart, and report it to the user if it keeps failing instead of changing the setup.
 
 What a static export can't serve:
 
@@ -50,7 +48,7 @@ Point an ENS name at the release by setting its contenthash to `ipfs://<CID>` (i
 Run each check and report what you saw:
 
 1. `grep -rnE "Scaffold-ETH|scaffold-eth/se-2|buidlguidl.com" packages/nextjs/app packages/nextjs/components packages/nextjs/public/manifest.json packages/nextjs/utils/scaffold-eth/getMetadata.ts README.md` shows only defaults the user chose to keep (e.g. on `/debug`), and `favicon.png`, `logo.svg` and `thumbnail.jpg` were replaced or kept on purpose
-2. IPFS: `out/index.html`, `out/debug/index.html` and `out/blockexplorer/index.html` exist (one `index.html` per route), and `grep -o 'og:image" content="[^"]*' out/index.html` shows the production origin, not `localhost`
+2. IPFS: `index.html`, `debug/index.html` and `blockexplorer/index.html` exist in `packages/nextjs/out/` (one `index.html` per route), and `grep -o 'og:image" content="[^"]*' packages/nextjs/out/index.html` shows the production origin, not `localhost`
 3. IPFS: the CID is reported. A CID unchanged from the previous release means the uploaded bytes are identical: recheck the build before blaming gateway caching
 4. Both `<site>/` and `<site>/debug/` return 200 (`curl -s -o /dev/null -w "%{http_code}" -L <url>`), where `<site>` is `https://community.bgipfs.com/ipfs/<CID>` or the Vercel URL: a working root doesn't prove the other routes resolve
 5. ENS: the name's contenthash resolves to the approved CID, and the site loads through an ENS gateway (`https://<name>.eth.limo`)
