@@ -14,7 +14,6 @@ type BaseOptions = {
   dev: boolean;
   externalExtension: ExternalExtension | ExternalExtensionNameDev | null;
   solidityFramework: SolidityFramework | "none" | null;
-  agents: string[];
 };
 
 export type RawOptions = BaseOptions & {

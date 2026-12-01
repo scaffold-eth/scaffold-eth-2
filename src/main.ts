@@ -62,8 +62,7 @@ export async function createProject(options: Options) {
       },
       {
         title: "🤖 Linking agent skills",
-        task: (_, task) => linkAgentSkills(targetDirectory, options.agents, task),
-        rendererOptions: { persistentOutput: true },
+        task: (_, task) => linkAgentSkills(targetDirectory, task),
       },
       {
         title: `📡 Initializing Git repository${options.solidityFramework === SOLIDITY_FRAMEWORKS.FOUNDRY ? " and submodules" : ""}`,
