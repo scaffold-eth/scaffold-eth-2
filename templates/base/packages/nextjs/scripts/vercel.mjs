@@ -3,7 +3,7 @@
 // A deploy first makes sure the Vercel project builds packages/nextjs (its Root Directory), so Vercel installs with
 // the root yarn.lock, resolutions and .yarnrc.yml.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { isatty } from "node:tty";
@@ -46,7 +46,9 @@ const projectFlag = pickFlags(["--project"]);
 // `project inspect`, `project update` and `ls` take the project as an argument, not as a flag
 const project = projectFlag.slice(-1).map(arg => arg.replace(/^--project=/, ""));
 
-if (!existsSync(path.join(repoRoot, ".vercel", "project.json"))) {
+const projectJson = path.join(repoRoot, ".vercel", "project.json");
+const firstLink = !existsSync(projectJson);
+if (firstLink) {
   // `vercel link` rejects deploy-only flags like --prod, so it only gets the ones it understands
   vercel(["link", ...(yes ? ["--yes"] : []), ...account, ...projectFlag]);
 }
@@ -55,18 +57,22 @@ if (!existsSync(path.join(repoRoot, ".vercel", "project.json"))) {
 const settings = ["--root-directory", "packages/nextjs", "--framework", "nextjs"];
 const readJson = cliArgs => JSON.parse(vercel([...cliArgs, ...project, "--json", ...account], "pipe"));
 const { name, rootDirectory, framework } = readJson(["project", "inspect"]);
-if (rootDirectory !== "packages/nextjs" || framework !== "nextjs") {
-  // A project that already has deployments may have been picked by mistake: `vercel link --yes` takes the one named
-  // like this folder without asking. So changing it needs --yes and the project's name.
-  if (!(yes && project.length) && readJson(["ls", "--limit", "1"]).deployments.length > 0) {
-    console.error(
-      `Nothing was deployed. The Vercel project "${name}" already has deployments and builds from another folder.\n` +
-        `Right project? Run \`yarn vercel --yes --project ${name}\` to overwrite its build settings.\n` +
-        "Wrong project? Delete the `.vercel` folder, which links this app to it, then run `yarn vercel` to pick another.",
-    );
-    process.exit(1);
-  }
-  vercel(["project", "update", ...project, ...settings, "--yes", ...account]);
+const wrongSettings = rootDirectory !== "packages/nextjs" || framework !== "nextjs";
+// A project that already has deployments may be the wrong one: `vercel link --yes` takes the project named like this
+// folder without asking. So deploying to a project picked that way, or changing a project's build settings, needs
+// --yes and the project named with --project or VERCEL_PROJECT_ID.
+const named = yes && (project.length > 0 || process.env.VERCEL_PROJECT_ID);
+if ((wrongSettings || (firstLink && yes)) && !named && readJson(["ls", "--limit", "1"]).deployments.length > 0) {
+  // Without the link this run made, a rerun stops here again
+  if (firstLink) rmSync(projectJson);
+  console.error(
+    `Nothing was deployed. The Vercel project "${name}" already has deployments and ` +
+      `${wrongSettings ? "builds from another folder" : "was picked by this folder's name"}.\n` +
+      `Right project? Run \`yarn vercel --yes --project ${name}\`${wrongSettings ? " to overwrite its build settings" : ""}.\n` +
+      "Wrong project? Run `yarn vercel --yes --project <new-name>` to create one.",
+  );
+  process.exit(1);
 }
+if (wrongSettings) vercel(["project", "update", ...project, ...settings, "--yes", ...account]);
 
 vercel(["deploy", "--build-env", "VERCEL_TELEMETRY_DISABLED=1", ...deployArgs]);
