@@ -61,8 +61,8 @@ if (rootDirectory !== "packages/nextjs" || framework !== "nextjs") {
   if (!(yes && project.length) && readJson(["ls", "--limit", "1"]).deployments.length > 0) {
     console.error(
       `Nothing was deployed. The Vercel project "${name}" already has deployments and builds from another folder.\n` +
-        `Run \`yarn vercel --yes --project ${name}\` to make it build packages/nextjs.\n` +
-        "To use another project, delete the `.vercel` folder first.",
+        `Right project? Run \`yarn vercel --yes --project ${name}\` to make it build packages/nextjs.\n` +
+        "Wrong project? Delete the `.vercel` folder, which links this app to it, then run `yarn vercel` to pick another.",
     );
     process.exit(1);
   }
