@@ -44,8 +44,8 @@ yarn vercel --prod # production deploy
 
 The user runs `yarn vercel:login` first. `yarn vercel` links the repo root to a Vercel project and sets its Root Directory to `packages/nextjs`. Any other command goes to the Vercel CLI, with paths relative to the repo root (`yarn vercel logs <url>`).
 
-- **Without a terminal:** the first run (or `yarn vercel link`) needs `--yes`, plus `--scope <team>` if the account has more than one. `--yes` links an existing project that has the same name as the repo folder and changes its settings without asking, so check first that `yarn vercel project inspect <folder-name> --scope <team>` finds no project, or that the user wants that one.
-- **"Nothing was deployed":** the linked project already has deployments and builds from another folder. Ask the user before rerunning with `--yes`.
+- **Without a terminal:** the first run (or `yarn vercel link`) needs `--yes --project <name>`, plus `--scope <team>` if the account has more than one. `<name>` is the user's existing project, or a new name to create one. Without `--project`, `--yes` picks the project named like the repo folder, which may belong to another app.
+- **"Nothing was deployed":** the project already has deployments and was picked by the folder's name or builds from another folder. Show the user the message and ask whether it's their project (rerun with the `--project` it suggests) or a new one (`--project <new-name>`).
 - **Env vars:** `.env.local` isn't uploaded, so a key set only there falls back to the shared default. Before the first deploy, run `yarn vercel link` (same flags as above) and add each `NEXT_PUBLIC_*` with `echo "<value>" | yarn vercel env add <NAME> production,preview`; values added later need a new deploy. `yarn vercel env pull packages/nextjs/.env.local` overwrites that file; without the path it writes to the repo root, where Next.js doesn't read it.
 - **Upload:** only `packages/nextjs` and the root Yarn files (`.vercelignore`), so a frontend that imports from a sibling package builds locally but not with `yarn vercel`.
 - **Metadata:** Vercel sets `VERCEL_PROJECT_PRODUCTION_URL`, so it gets the right origin without extra config.
