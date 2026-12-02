@@ -16,7 +16,7 @@ const BlockExplorer: NextPage = () => {
 
   useEffect(() => {
     if (!isLocalNetwork) {
-      notification.error(
+      const toastId = notification.error(
         <>
           <p className="font-bold mt-0 mb-1">
             <code className="italic bg-base-300 text-base font-bold"> targetNetwork </code> is not localhost
@@ -34,6 +34,7 @@ const BlockExplorer: NextPage = () => {
           </p>
         </>,
       );
+      return () => notification.remove(toastId);
     }
   }, [
     isLocalNetwork,

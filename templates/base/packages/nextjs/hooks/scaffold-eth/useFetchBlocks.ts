@@ -203,7 +203,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
             );
 
             // More than one page of transactions are now in view, so a next page exists.
-            const hasNextPage = prevHasNextPage || transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE;
+            const nextHasNextPage = prevHasNextPage || transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE;
 
             while (transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE && trimmedBlocks.length > 0) {
               const removedBlock = trimmedBlocks.pop();
@@ -212,7 +212,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
               }
             }
 
-            return { blocks: trimmedBlocks, hasNextPage };
+            return { blocks: trimmedBlocks, hasNextPage: nextHasNextPage };
           });
 
           setTransactionReceipts(prevReceipts => ({ ...prevReceipts, ...Object.assign({}, ...receipts) }));
