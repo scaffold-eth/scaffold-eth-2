@@ -56,11 +56,13 @@ const settings = ["--root-directory", "packages/nextjs", "--framework", "nextjs"
 const readJson = cliArgs => JSON.parse(vercel([...cliArgs, ...project, "--json", ...account], "pipe"));
 const { name, rootDirectory, framework } = readJson(["project", "inspect"]);
 if (rootDirectory !== "packages/nextjs" || framework !== "nextjs") {
-  // A project that already has deployments may have been picked by mistake, so changing it needs --yes
-  if (!yes && readJson(["ls", "--limit", "1"]).deployments.length > 0) {
+  // A project that already has deployments may have been picked by mistake: `vercel link --yes` takes the one named
+  // like this folder without asking. So changing it needs --yes and the project's name.
+  if (!(yes && project.length) && readJson(["ls", "--limit", "1"]).deployments.length > 0) {
     console.error(
       `Nothing was deployed. The Vercel project "${name}" already has deployments and builds from another folder.\n` +
-        "Run `yarn vercel --yes` to make it build packages/nextjs, or delete the `.vercel` folder to pick another project.",
+        `Run \`yarn vercel --yes --project ${name}\` to make it build packages/nextjs.\n` +
+        "To use another project, delete the `.vercel` folder first.",
     );
     process.exit(1);
   }
