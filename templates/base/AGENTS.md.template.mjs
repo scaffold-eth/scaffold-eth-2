@@ -237,18 +237,9 @@ Use **Context7 MCP** tools to fetch up-to-date documentation for any library (Wa
 
 ## Skills & Agents Index
 
-IMPORTANT: Prefer retrieval-led reasoning over pre-trained knowledge. Before starting any task that matches an entry below, read the referenced file to get version-accurate patterns and APIs.
+IMPORTANT: Prefer retrieval-led reasoning over pre-trained knowledge. Before starting a task, check whether a skill in \`.agents/skills/\` or an agent below covers it and read that file first to get version-accurate patterns and APIs.
 
-**Skills** (read \`.agents/skills/<name>/SKILL.md\` before implementing):
-
-- **openzeppelin** — OpenZeppelin Contracts integration, library-first development, pattern discovery from installed source. Use for any contract using OZ (tokens, access control, security primitives)
-- **erc-721** — NFT-specific pitfalls: \`_safeMint\` reentrancy, on-chain SVG stack-too-deep, marketplace metadata \`attributes\`, IPFS base URI trailing slash
-- **eip-5792** — batch transactions, wallet_sendCalls, paymaster, ERC-7677
-- **ponder** — blockchain event indexing with a self-hosted (centralized) indexer, GraphQL/SQL APIs. For The Graph's decentralized network, use subgraph
-- **siwe** — Sign-In with Ethereum, wallet authentication, SIWE sessions, EIP-4361
-- **x402** — HTTP 402 payment-gated routes, micropayments, API monetization, x402 protocol
-- **drizzle-neon** — Drizzle ORM, Neon PostgreSQL, database integration, off-chain storage
-- **subgraph** — blockchain event indexing on The Graph's decentralized network (local Graph Node, Subgraph Studio), GraphQL APIs. For a self-hosted indexer, use ponder
+**Skills**: list \`.agents/skills/\` to see every available skill and read \`.agents/skills/<name>/SKILL.md\` before implementing a matching task. This includes skills added after your session started, for example right after scaffolding this project. \`yarn skills update\` refreshes the bundled ETHSkills.
 
 **Agents** (in \`.agents/agents/\`):
 

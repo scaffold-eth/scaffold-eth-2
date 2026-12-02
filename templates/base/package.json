@@ -20,7 +20,8 @@
     "vercel": "yarn workspace @se-2/nextjs vercel",
     "vercel:yolo": "yarn workspace @se-2/nextjs vercel:yolo",
     "vercel:login": "yarn workspace @se-2/nextjs vercel:login",
-    "ipfs": "yarn workspace @se-2/nextjs ipfs"
+    "ipfs": "yarn workspace @se-2/nextjs ipfs",
+    "skills": "yarn dlx skills@^1.9.0"
   },
   "packageManager": "yarn@4.18.1",
   "devDependencies": {
