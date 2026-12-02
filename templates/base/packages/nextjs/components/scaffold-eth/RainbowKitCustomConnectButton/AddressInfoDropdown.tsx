@@ -62,8 +62,9 @@ export const AddressInfoDropdown = ({
       <ul className="dropdown-content menu z-2 p-2 mt-2 shadow-lg bg-base-200 gap-1">
         <NetworkOptions hidden={!selectingNetwork} />
         <li className={selectingNetwork ? "hidden" : ""}>
-          <div
+          <button
             className="h-8 btn-sm flex gap-3 py-3 cursor-pointer"
+            type="button"
             onClick={() => copyAddressToClipboard(checkSumAddress)}
           >
             {isAddressCopiedToClipboard ? (
@@ -77,7 +78,7 @@ export const AddressInfoDropdown = ({
                 <span className="whitespace-nowrap">Copy address</span>
               </>
             )}
-          </div>
+          </button>
         </li>
         <li className={selectingNetwork ? "hidden" : ""}>
           <label htmlFor="qrcode-modal" className="h-8 btn-sm flex gap-3 py-3">

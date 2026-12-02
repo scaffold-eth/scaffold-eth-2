@@ -16,6 +16,7 @@ export const PaginationButton = ({ currentPage, hasNextPage, setCurrentPage }: P
     <div className="mt-5 justify-end flex gap-3 mx-5">
       <button
         className="btn btn-sm btn-primary"
+        aria-label="Previous page"
         disabled={isPrevButtonDisabled}
         onClick={() => setCurrentPage(currentPage - 1)}
       >
@@ -24,6 +25,7 @@ export const PaginationButton = ({ currentPage, hasNextPage, setCurrentPage }: P
       <span className="self-center text-primary-content font-medium">Page {currentPage + 1}</span>
       <button
         className="btn btn-sm btn-primary"
+        aria-label="Next page"
         disabled={isNextButtonDisabled}
         onClick={() => setCurrentPage(currentPage + 1)}
       >

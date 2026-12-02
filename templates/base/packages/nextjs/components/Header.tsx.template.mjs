@@ -35,7 +35,7 @@ type HeaderMenuLink = {
   icon?: React.ReactNode;
 };
 
-export const menuLinks: HeaderMenuLink[] = ${stringify(menuLinks)};
+const menuLinks: HeaderMenuLink[] = ${stringify(menuLinks)};
 
 export const HeaderMenuLinks = () => {
   const pathname = usePathname();
@@ -78,7 +78,7 @@ export const Header = () => {
     <div className="sticky lg:static top-0 navbar bg-base-100 min-h-16 shrink-0 justify-between z-20 border-b-2 border-base-300 p-0 sm:px-2">
       <div className="navbar-start w-auto self-stretch">
         <details className="dropdown" ref={burgerMenuRef}>
-          <summary className="ml-1 btn btn-ghost lg:hidden hover:bg-transparent">
+          <summary className="ml-1 btn btn-ghost lg:hidden hover:bg-transparent" aria-label="Menu">
             <Bars3Icon className="h-1/2" />
           </summary>
           <ul

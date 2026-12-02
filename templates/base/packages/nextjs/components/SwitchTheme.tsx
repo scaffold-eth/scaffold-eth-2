@@ -30,6 +30,7 @@ export const SwitchTheme = ({ className }: { className?: string }) => {
       <input
         id="theme-toggle"
         type="checkbox"
+        aria-label="Dark mode"
         className="toggle bg-secondary toggle-primary hover:bg-accent transition-all [--depth:0]"
         onChange={handleToggle}
         checked={isDarkMode}
