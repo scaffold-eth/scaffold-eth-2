@@ -86,10 +86,20 @@ jobs:
       - name: Verify agent skills and initial commit
         working-directory: new_project_${{ matrix.config }}
         run: |
-          test -f skills-lock.json
+          node -e '
+            const fs = require("fs");
+            const lock = JSON.parse(fs.readFileSync("skills-lock.json", "utf8"));
+            const lockedSkills = Object.keys(lock.skills ?? {});
+            if (lockedSkills.length === 0) throw new Error("skills-lock.json has no skills");
+            for (const name of lockedSkills) {
+              for (const dir of [".agents/skills", ".claude/skills"]) {
+                const file = `${dir}/${name}/SKILL.md`;
+                if (!fs.statSync(file).isFile()) throw new Error(`Missing ${file}`);
+              }
+            }
+          '
           agents_count=$(find -L .agents/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
           claude_count=$(find -L .claude/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
-          test "$agents_count" -ge 29
           test "$agents_count" -eq "$claude_count"
           test -z "$(git status --short)"
 
