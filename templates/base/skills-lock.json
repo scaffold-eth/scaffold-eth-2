@@ -1,0 +1,152 @@
+{
+  "version": 2,
+  "skills": {
+    "addresses": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "addresses/SKILL.md",
+      "computedHash": "8b5a101e40b737e615242fad3975bf3cd45db2dddbd8cbaf1b76989029606447"
+    },
+    "audit": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "audit/SKILL.md",
+      "computedHash": "e4adc1beb6914e8fa9aafbab50b07fb08bd4be7735770ba5012c9a5c50682b3d"
+    },
+    "building-blocks": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "building-blocks/SKILL.md",
+      "computedHash": "00093ed43e98e8cc94daae8a63eed620830b360df375fd0ad879c258fbe333b8"
+    },
+    "concepts": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "concepts/SKILL.md",
+      "computedHash": "a949d2d646ce0929826a8ea64b041a8e7ba0d7b0e866530419c0e74a10538cb0"
+    },
+    "crops": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "crops/SKILL.md",
+      "computedHash": "2600695c1dddba72239aaa363dfd0f248d69c3d76b06d845aaf1cf7fe08a8ad3"
+    },
+    "frontend-playbook": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "frontend-playbook/SKILL.md",
+      "computedHash": "9032d31b5f03f23dab341bb8677ec1b88eb8100d6347def85215351a9c64bb1b"
+    },
+    "frontend-ux": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "frontend-ux/SKILL.md",
+      "computedHash": "1b8185b3210198f4c78658e218c1e2c260eef6c5f819beb4247c4281f5529987"
+    },
+    "gas": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "gas/SKILL.md",
+      "computedHash": "d709cc84226f78ba9a488d93755140a9c6e3f3a6549f151e8910fe131678a9f3"
+    },
+    "indexing": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "indexing/SKILL.md",
+      "computedHash": "6bea9668c81193de404854ca51054cade40bed54777b823db1da17e05de184d3"
+    },
+    "l2s": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "l2s/SKILL.md",
+      "computedHash": "31637ed191475ff693c70dfdb6214ed63db47a03195be66d292def3f38d679a5"
+    },
+    "noir": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "noir/SKILL.md",
+      "computedHash": "c09e3fe22d77b741cd2507477e648d73ce3472cc15dea1d7945f0502aefb70f9"
+    },
+    "orchestration": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "orchestration/SKILL.md",
+      "computedHash": "3e8b53a4c29b5457799ee80c7c881b051d03625fb8b0e3f83f2d3a10454d18ae"
+    },
+    "protocol": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "protocol/SKILL.md",
+      "computedHash": "123187c7653a6cf579bacd7c18de1609a87861ed1e430830e134c717f7c77cfa"
+    },
+    "qa": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "qa/SKILL.md",
+      "computedHash": "c3e6392fcaf13f80fd39e83de0860b4f30d851ebaf203068eb436f16164cd24d"
+    },
+    "security": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "security/SKILL.md",
+      "computedHash": "7eb9c49a67ed6d2aec2c6fdaf37e02617badfbc78c2d46f2860c8d4a546a6b02"
+    },
+    "ship": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "ship/SKILL.md",
+      "computedHash": "e766bd4dc055dd1b774902c929f031134d42ffaa2c522b340225474843096153"
+    },
+    "standards": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "standards/SKILL.md",
+      "computedHash": "9cc4a645bd774dd162faa9739be04589acbfba23d9a0033ad2d0dd0c7102edfe"
+    },
+    "testing": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "testing/SKILL.md",
+      "computedHash": "4f2ef7b26c960c4efca1330fe3af20bf7db6eb3d5938b8bae509015889fd1a20"
+    },
+    "tools": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "tools/SKILL.md",
+      "computedHash": "82f9aeb08deee30f8e0b250b32830f5ffdbb5888be3677fc0bc3bf4b20335354"
+    },
+    "wallets": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "wallets/SKILL.md",
+      "computedHash": "e3c3956ff1d39df18a7711d27fd2ea52fe8ee17787b5ac54319d619fd9ce7f16"
+    },
+    "why-ethereum": {
+      "source": "austintgriffith/ethskills",
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "sourceType": "github",
+      "skillPath": "why/SKILL.md",
+      "computedHash": "0e4029469f9fd9d763b81418b258f2b57e6c11b2934809bf96953d07483b8cbc"
+    }
+  }
+}
