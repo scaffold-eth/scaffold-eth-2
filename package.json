@@ -9,6 +9,11 @@
   "main": "dist/cli.js",
   "type": "module",
   "bin": "bin/create-dapp-se2.js",
+  "files": [
+    "bin",
+    "dist",
+    "templates"
+  ],
   "scripts": {
     "build": "rollup -c rollup.config.js",
     "build:dev": "yarn build && rollup -c src/dev/rollup.config.js",
@@ -17,8 +22,9 @@
     "cli": "node bin/create-dapp-se2.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "type-check": "tsc --noEmit",
+    "test": "node --test \"e2e/test/*.test.ts\"",
+    "type-check": "tsc --noEmit && tsc --project e2e",
+    "verify:e2e": "node e2e/verify.ts",
     "changeset:release": "yarn build && changeset publish"
   },
   "keywords": [
@@ -33,6 +39,9 @@
   ],
   "license": "MIT",
   "devDependencies": {
+    "@e2e-dev/core": "0.25.0",
+    "@e2e-dev/html-reporter": "0.0.3",
+    "@e2e-dev/web": "0.17.0",
     "@eslint/js": "^9.39.4",
     "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-typescript": "^12.3.0",
@@ -40,6 +49,7 @@
     "@types/node": "^22.19.19",
     "@types/semver": "^7.7.1",
     "@types/validate-npm-package-name": "^4.0.2",
+    "e2e": "0.25.0",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
