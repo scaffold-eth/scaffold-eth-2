@@ -115,7 +115,11 @@ class Git {
           else resolve(stdout.trim());
         },
       );
-      child.stdin?.end(stdin ?? "");
+      child.stdin?.on("error", (err: NodeJS.ErrnoException) => {
+        if (err.code !== "EPIPE") reject(err);
+      });
+      if (stdin !== undefined) child.stdin?.end(stdin);
+      else child.stdin?.end();
     });
   }
 }

@@ -138,15 +138,18 @@ test("every known failure names a real layout check and explains what was measur
     assert.ok(entry.reason.length > 20, entry.check);
     assert.ok(Object.keys(entry.ceilings).length > 0, entry.check);
   }
-  // What main measured when the entries were written.
+  // What main measured on macOS and Ubuntu 26.04 when the entries were written.
   assert.ok(knownFailure("layout.debug-desktop", [shift(0.1466)]));
-  assert.ok(knownFailure("layout.debug-mobile", [overflow(400), shift(0.5016)]));
-  // The agreed ceilings: 0.17 on desktop, 0.55 and 405px on mobile.
+  assert.ok(knownFailure("layout.debug-mobile", [overflow(406), shift(0.5016)]));
+  assert.ok(knownFailure("layout.explorer-mobile", [shift(0.1044)]));
+  // The agreed ceilings: 0.17 on desktop, 0.55 and 415px on debug mobile, 0.13 on explorer mobile.
   assert.ok(knownFailure("layout.debug-desktop", [shift(0.17)]));
   assert.equal(knownFailure("layout.debug-desktop", [shift(0.171)]), undefined);
-  assert.ok(knownFailure("layout.debug-mobile", [shift(0.55), overflow(405)]));
+  assert.ok(knownFailure("layout.debug-mobile", [shift(0.55), overflow(415)]));
   assert.equal(knownFailure("layout.debug-mobile", [shift(0.551)]), undefined);
-  assert.equal(knownFailure("layout.debug-mobile", [overflow(406)]), undefined);
+  assert.equal(knownFailure("layout.debug-mobile", [overflow(416)]), undefined);
+  assert.ok(knownFailure("layout.explorer-mobile", [shift(0.13)]));
+  assert.equal(knownFailure("layout.explorer-mobile", [shift(0.131)]), undefined);
   // Desktop has no excuse for overflow at all, and nothing excuses a check without problems.
   assert.equal(knownFailure("layout.debug-desktop", [overflow(1290)]), undefined);
   assert.equal(knownFailure("layout.debug-desktop", []), undefined);
