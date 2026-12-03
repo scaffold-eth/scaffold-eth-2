@@ -5,6 +5,9 @@
     "create-eth": "2.1.0"
   },
   "changesets": [
-    "move-to-scaffold-eth-2"
+    "ethskills-agent-linking",
+    "ipfs-script",
+    "move-to-scaffold-eth-2",
+    "react-doctor-fixes"
   ]
 }
