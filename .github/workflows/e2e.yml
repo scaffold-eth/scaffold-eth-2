@@ -1,0 +1,267 @@
+name: E2E Verification
+
+# Generates a Hardhat and a Foundry app from this checkout and drives each through a browser.
+# This workflow runs code from pull requests, forks included, so it gets no secrets and a
+# read-only token. It only uploads results. The "E2E Report" workflow turns them into the
+# pull request comment.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one. Runs on `main` and runs started
+# by hand each get a group of their own, so none of them is ever cancelled or dropped from the queue:
+# a group keeps one pending run only, and each push to `main` is compared with just the push before
+# it, so a docs push must not be able to push a template change out of the queue.
+concurrency:
+  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Decides whether this change can affect a generated app. A path filter on the trigger would
+  # leave the required check pending forever on a docs-only pull request, so the workflow always
+  # starts and the heavy job is skipped instead.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      verify: ${{ steps.filter.outputs.verify }}
+    steps:
+      - name: Check changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          # What a generated app, the CLI that generates it, or this verification is built from.
+          paths='^(templates/|src/|bin/|e2e/|\.yarn/|\.yarnrc\.yml$|package\.json$|yarn\.lock$|rollup\.config\.js$|tsconfig\.json$|\.github/workflows/e2e(-report)?\.yml$)'
+          # All a Changesets release changes: the version, the changelog, and the consumed changesets.
+          release='^(package\.json|CHANGELOG\.md|\.changeset/.*)$'
+          # One line per changed file: its name, then the name it had before when it was renamed.
+          # Both count. A template moved into docs/ is gone from the generated app.
+          names='[.filename, (.previous_filename // "")] | @tsv'
+
+          decide() {
+            echo "verify=$1" >> "$GITHUB_OUTPUT"
+            echo "verify=$1 ($2)"
+            exit 0
+          }
+
+          is_release=false
+          case "$EVENT" in
+            workflow_dispatch)
+              decide true "started by hand"
+              ;;
+            pull_request)
+              if [[ "$HEAD_REPOSITORY" == "$REPOSITORY" && "$HEAD_REF" == changeset-release/* ]]; then
+                is_release=true
+              fi
+              listing=$(gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files?per_page=100" --jq ".[] | $names") ||
+                decide true "could not list the changed files"
+              # The API lists at most 3000 files of a pull request. Beyond that the list is incomplete.
+              if [[ $(grep -c . <<< "$listing") -ge 3000 ]]; then
+                decide true "very large pull request"
+              fi
+              ;;
+            push)
+              if [[ "$COMMIT_MESSAGE" == "Version Packages"* ]]; then
+                is_release=true
+              fi
+              listing=$(gh api "repos/$REPOSITORY/compare/$BEFORE...$AFTER" --jq ".files[] | $names") ||
+                decide true "could not list the changed files"
+              # The compare API lists at most 300 files.
+              if [[ $(grep -c . <<< "$listing") -ge 300 ]]; then
+                decide true "large push"
+              fi
+              ;;
+          esac
+
+          files=$(tr '\t' '\n' <<< "$listing" | sed '/^$/d')
+
+          # A release is skipped for what it changes, never for its branch name or commit message
+          # alone: anything beyond the version bump is verified like any other change.
+          if [[ "$is_release" == true && -n "$files" ]] && ! grep -qvE "$release" <<< "$files"; then
+            decide false "release that only changes the version, the changelog and changesets"
+          fi
+          if grep -qE "$paths" <<< "$files"; then
+            decide true "app, template, CLI or verification files changed"
+          fi
+          decide false "no file that affects a generated app changed"
+
+  verify:
+    name: Verify (${{ matrix.flavor }})
+    needs: changes
+    if: needs.changes.outputs.verify == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [hardhat, foundry]
+    env:
+      # Chrome's sandbox needs user namespaces, which the runner image restricts.
+      # The browser only ever loads the app on localhost.
+      AGENT_BROWSER_ARGS: --no-sandbox
+      FOUNDRY_VERSION: v1.4.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Read cache keys
+        id: keys
+        run: |
+          echo "browser=$(node -p "require('./package.json').devDependencies['agent-browser']")" >> "$GITHUB_OUTPUT"
+          # The generated app has no committed lockfile, so its dependencies drift, and Chrome is
+          # updated every few weeks. A weekly key keeps both caches fresh.
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # Both this repository and the generated app install from Yarn's global cache.
+      - name: Cache Yarn packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
+          restore-keys: |
+            e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
+            e2e-yarn-${{ matrix.flavor }}-
+
+      # The Solidity compiler that Hardhat or Foundry downloads on first use.
+      - name: Cache Solidity compilers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/hardhat-nodejs
+            ~/.svm
+            ~/.local/share/svm
+          key: e2e-solc-${{ matrix.flavor }}-${{ hashFiles('templates/solidity-frameworks/**', 'templates/example-contracts/**') }}
+          restore-keys: |
+            e2e-solc-${{ matrix.flavor }}-
+
+      # `agent-browser install` installs the latest Chrome for Testing, whatever the version of
+      # agent-browser. The weekly key lets a week's first run save the Chrome it had to download,
+      # instead of every run downloading it again until agent-browser itself is updated.
+      - name: Cache browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.agent-browser/browsers
+          key: e2e-browser-${{ runner.os }}-${{ steps.keys.outputs.browser }}-${{ steps.keys.outputs.week }}
+          restore-keys: |
+            e2e-browser-${{ runner.os }}-${{ steps.keys.outputs.browser }}-
+
+      # forge, cast and anvil. The installer puts them in ~/.foundry/bin, some as links into versions/.
+      - name: Cache Foundry
+        if: matrix.flavor == 'foundry'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.foundry/bin
+            ~/.foundry/versions
+          key: e2e-foundry-${{ runner.os }}-${{ env.FOUNDRY_VERSION }}
+
+      # The installer runs only when the cache did not bring binaries that work.
+      - name: Use cached Foundry
+        id: foundry
+        if: matrix.flavor == 'foundry'
+        run: |
+          if "$HOME/.foundry/bin/forge" --version && "$HOME/.foundry/bin/anvil" --version; then
+            echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Foundry
+        if: matrix.flavor == 'foundry' && steps.foundry.outputs.usable != 'true'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+          # The action's own cache holds RPC responses of forked networks, which this suite never uses.
+          cache: false
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # Runs on every job, also when the cache restored Chrome: the libraries Chrome needs are
+      # installed into the runner, which is new each time, and are not part of the cache. Chrome
+      # itself is downloaded only when the cache does not hold the latest one.
+      - name: Install browser and its system dependencies
+        run: |
+          yarn agent-browser install --with-deps
+          # A newer Chrome is installed next to the one the cache restored. Only the newest is kept,
+          # so the cache does not grow with every Chrome release.
+          find ~/.agent-browser/browsers -maxdepth 1 -name 'chrome-*' | sort -V | head -n -1 | xargs -r rm -rf
+
+      - name: Verify
+        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --out e2e-out
+
+      - name: Summarize
+        if: always()
+        run: |
+          if [[ -f e2e-out/comment.md ]]; then
+            # The summary table is the first table of the comment preview.
+            awk '/^\|/ { table = 1 } table && !/^\|/ { exit } table' e2e-out/comment.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # results.json and the screenshots, flat, for the E2E Report workflow.
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.flavor }}
+          path: |
+            e2e-out/${{ matrix.flavor }}/results.json
+            e2e-out/${{ matrix.flavor }}/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-${{ matrix.flavor }}
+          path: e2e-out/${{ matrix.flavor }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one check to require in branch protection. It reports on every pull request: green when
+  # both flavors passed or when there was nothing to verify, red otherwise.
+  e2e:
+    name: E2E
+    needs: [changes, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          echo "changes: $CHANGES, verify: $VERIFY"
+          [[ "$CHANGES" == "success" ]] && [[ "$VERIFY" == "success" || "$VERIFY" == "skipped" ]]
