@@ -95,10 +95,12 @@ Assert what a user or the chain can observe: visible text, accessible names, URL
 
 ## In CI
 
-Two workflows, split so that pull requests from forks get the same report without getting any access:
+[`e2e.yml`](../.github/workflows/e2e.yml), **E2E Verification**, runs this suite for both flavors on every pull request and on every push to `main`:
 
-- [`e2e.yml`](../.github/workflows/e2e.yml), **E2E Verification**, runs this suite for both flavors on every pull request and on every push to `main`. It has a read-only token and no secrets, and uploads `results.json` and the screenshots as artifacts. Its `E2E` job is the one to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app. A renamed file counts under both of its names, a Changesets release is skipped only when it changes nothing but the version, the changelog and changesets, and a change too large for GitHub to list in full is always verified.
-- [`e2e-report.yml`](../.github/workflows/e2e-report.yml), **E2E Report**, runs after it, from `main`, with write access. It validates the artifacts, stores the screenshots, and creates or updates one comment on the pull request. It never runs code from the pull request.
+- `changes` checks whether app, template, CLI, or verification files changed. A renamed file counts under both of its names, a Changesets release is skipped only when it changes nothing but the version, the changelog and changesets, and a change too large for GitHub to list in full is always verified.
+- `verify` runs with a read-only token and no secrets on all pull requests (including forks), uploading `results.json` and the screenshots as artifacts.
+- `E2E` is the job to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app.
+- `report` runs on pushes to `main` and same-repo pull requests with write permissions. It validates the artifacts, stores the screenshots on `ci-screenshots` (pruning closed PR folders automatically), and creates or updates one sticky comment on the pull request. Fork pull requests skip `report` because GitHub gives fork `pull_request` runs a read-only token, while still running `verify`, gating `E2E`, and uploading screenshot artifacts.
 
 Whether a run passed is GitHub's to say, not the artifact's. The report asks GitHub how each `Verify` job ended. That decides the comment's headline and whether a flavor may become the baseline, and the comment says so when the uploaded results tell a different story or are missing. When both jobs were skipped because nothing needed verifying, a pull request that already has a report gets it replaced by a short notice for the new commit, and one without a report is left alone.
 
