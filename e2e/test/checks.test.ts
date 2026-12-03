@@ -114,6 +114,7 @@ test("the hook that runs after every check sees passed and failed checks, and ca
     };
     assert.equal(await recorder.check("home.render", () => Promise.resolve()), true);
     assert.equal(await recorder.check("home.footer-faucet", () => Promise.reject(new Error("no"))), false);
+    assert.equal(await recorder.check("lifecycle.next-build", () => Promise.resolve()), true);
   });
   assert.deepEqual(seen, ["home.render", "home.footer-faucet"]);
 });

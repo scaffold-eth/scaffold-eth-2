@@ -78,7 +78,7 @@ export class Recorder {
       this.add({ id, status: "fail", durationMs, error: message, ...(await this.capture("fail", id)) });
       return false;
     } finally {
-      await this.afterCheck?.(id).catch(() => undefined);
+      if (groupOf(id) !== "lifecycle") await this.afterCheck?.(id).catch(() => undefined);
     }
   }
 
