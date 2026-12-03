@@ -60,7 +60,7 @@ const Notification = ({
           type="button"
           aria-label="Close notification"
           className={`cursor-pointer text-lg ${icon ? "mt-1" : ""}`}
-          onClick={() => toast.remove(t.id)}
+          onClick={() => toast.dismiss(t.id)}
         >
           <XMarkIcon className="w-6" />
         </button>
