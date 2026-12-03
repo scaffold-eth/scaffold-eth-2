@@ -33,6 +33,10 @@ It's highly recommended that you go through [TEMPLATING.md](TEMPLATING.md) to un
 
 While you might be tempted to change files straight in the source, we've created a better way to do it with the dev mode. We feel this is worth a separate section in this document.
 
+## Verifying the Resulting Project
+
+`yarn verify:e2e --flavor hardhat` (or `--flavor foundry`) generates an app from your checkout, runs it, and drives it through a browser: faucets, Debug Contracts, Block Explorer, wallet, theme, mobile and layout. CI runs the same command on every pull request and posts the result with screenshots. See [`e2e/README.md`](../e2e/README.md).
+
 ## Dev Mode
 
 The dev mode creates a special instance linked to the `templates/` folder. You can enable it by adding the `--dev` flag when using the CLI.
