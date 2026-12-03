@@ -96,7 +96,8 @@ export const wallet = async (session: Session) => {
   await recorder.check("wallet.connect-modal", async () => {
     await browser.click({ role: "button", name: "Connect Wallet" });
     await browser.waitForText(["Connect a Wallet", "Burner Wallet"]);
-    await session.shot("wallet-connect-modal");
+    // RainbowKit's modal runs an infinite animation, so waiting for animations to settle always hits the 6s cap.
+    await session.shot("wallet-connect-modal", { settle: false });
   });
 
   await recorder.check("wallet.reconnect", async () => {

@@ -122,6 +122,7 @@ jobs:
       # The browser only ever loads the app on localhost.
       AGENT_BROWSER_ARGS: --no-sandbox
       FOUNDRY_VERSION: v1.4.0
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -207,18 +208,23 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      # Runs on every job, also when the cache restored Chrome: the libraries Chrome needs are
-      # installed into the runner, which is new each time, and are not part of the cache. Chrome
-      # itself is downloaded only when the cache does not hold the latest one.
+      # Skip apt-get and browser install on a cache hit when the cached Chrome binary exists and
+      # every shared library it needs is already present on this runner image.
       - name: Install browser and its system dependencies
         run: |
-          yarn agent-browser install --with-deps
-          # A newer Chrome is installed next to the one the cache restored. Only the newest is kept,
-          # so the cache does not grow with every Chrome release.
-          find ~/.agent-browser/browsers -maxdepth 1 -name 'chrome-*' | sort -V | head -n -1 | xargs -r rm -rf
+          chrome=$(find ~/.agent-browser/browsers -maxdepth 3 -type f -name chrome 2>/dev/null | sort -V | tail -n 1 || true)
+          if [[ -n "$chrome" && -x "$chrome" ]] && ! ldd "$chrome" | grep -q 'not found'; then
+            echo "Using cached Chrome: $chrome"
+          else
+            yarn agent-browser install --with-deps
+            # A newer Chrome is installed next to the one the cache restored. Only the newest is kept,
+            # so the cache does not grow with every Chrome release.
+            find ~/.agent-browser/browsers -maxdepth 1 -name 'chrome-*' | sort -V | head -n -1 | xargs -r rm -rf
+          fi
 
+      # The runner VM is discarded right after the job, so --keep-app avoids ~40s of deleting node_modules.
       - name: Verify
-        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --out e2e-out
+        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --out e2e-out --keep-app
 
       - name: Summarize
         if: always()

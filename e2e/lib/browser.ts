@@ -18,6 +18,7 @@ const WAIT_TIMEOUT_MS = 20_000;
 export type Target = string | { role: string; name: string } | { text: string };
 
 export type ConsoleMessage = { type: string; text: string };
+export type NetworkRequest = { url: string; method?: string; status?: number };
 
 export const DESKTOP = { width: 1280, height: 800 } as const;
 export const MOBILE = { width: 390, height: 844 } as const;
@@ -192,9 +193,16 @@ export class Browser {
     };
   }
 
+  /** Captured network requests since the last `clearLogs`. */
+  async networkRequests(): Promise<NetworkRequest[]> {
+    const { requests } = await this.command(["network", "requests"]);
+    return Array.isArray(requests) ? (requests as NetworkRequest[]) : [];
+  }
+
   async clearLogs() {
     await this.command(["console", "--clear"]);
     await this.command(["errors", "--clear"]);
+    await this.command(["network", "requests", "--clear"]);
   }
 
   async tabCount(): Promise<number> {

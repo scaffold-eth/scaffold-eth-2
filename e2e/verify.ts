@@ -237,7 +237,7 @@ await recorder.check("lifecycle.teardown", async () => {
 
 removeGeneratedApp();
 
-const results = recorder.results();
+const results = parseResults(JSON.parse(JSON.stringify(recorder.results())));
 writeFileSync(path.join(outDir, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
 
 const commentFile = path.join(options.outRoot, "comment.md");

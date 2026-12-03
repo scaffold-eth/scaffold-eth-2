@@ -3,6 +3,7 @@
 
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { CHAIN_PORT } from "../lib/app.ts";
 import type { Browser } from "../lib/browser.ts";
 import { expect, type Recorder } from "../lib/checks.ts";
 import { isSettled, nextErrorOverlay, recordToasts, toastsAfter, visibleTexts } from "../lib/page.ts";
@@ -71,9 +72,9 @@ export class Session {
   }
 
   /** Saves a screenshot of the settled page as `<name>.png`. */
-  async shot(name: string) {
+  async shot(name: string, options?: { settle?: boolean }) {
     const file = `${name}.png`;
-    await this.waitForSettled();
+    if (options?.settle ?? true) await this.waitForSettled();
     await this.browser.screenshot(path.join(this.outDir, file));
     this.recorder.addScreenshot(file);
   }
@@ -88,12 +89,15 @@ export class Session {
     await this.browser.waitFor("the page to settle", isSettled, [], settled => settled, 6000).catch(() => undefined);
   }
 
-  /** Waits until the header shows `expected` (such as `1.5000`) as the wallet's balance. */
+  /**
+   * Waits until the header shows `expected` (such as `1.5000`) as the wallet's balance.
+   * Scoped to the header before `<main>` so a contract balance button on Debug Contracts never matches.
+   */
   async waitForHeaderBalance(expected: string) {
     await this.browser.waitFor(
       `the header balance to be ${expected} ETH`,
       visibleTexts,
-      ["button"],
+      [":has(~ main) button"],
       texts => texts.find(text => /^\d+\.\d{4} ?ETH$/.test(text))?.replace(/ ?ETH$/, "") === expected,
     );
   }
@@ -200,12 +204,39 @@ export class Session {
   }
 
   /**
-   * The cleanliness check of a journey: no console error, no uncaught page error and no Next.js
-   * error overlay on any page since the journey began. Everything the console said is saved to
-   * `logs/console-<journey>.log`.
+   * Adds failed HTTP responses (4xx/5xx) to the app server or local chain to the cleanliness record.
+   * External hosts (such as mainnet RPCs or WalletConnect) are ignored so third-party throttling cannot flake CI.
+   */
+  async checkNetwork() {
+    const localOrigins = new Set([
+      new URL(this.appUrl).origin,
+      `http://127.0.0.1:${CHAIN_PORT}`,
+      `http://localhost:${CHAIN_PORT}`,
+    ]);
+    const requests = await this.browser.networkRequests().catch(() => []);
+    for (const req of requests) {
+      if (typeof req.status !== "number" || req.status < 400) continue;
+      let origin = "";
+      try {
+        origin = new URL(req.url).origin;
+      } catch {
+        continue;
+      }
+      if (!localOrigins.has(origin)) continue;
+      const line = `[http ${req.status}] ${req.method ?? "GET"} ${req.url}`;
+      this.clean.lines.push(line);
+      this.note(`failed local request: ${req.method ?? "GET"} ${req.url} (${req.status})`);
+    }
+  }
+
+  /**
+   * The cleanliness check of a journey: no console error, no uncaught page error, no failed local
+   * HTTP/RPC response and no Next.js error overlay on any page since the journey began.
+   * Everything collected is saved to `logs/console-<journey>.log`.
    */
   async expectClean(journeyName: string) {
     await this.checkConsole();
+    await this.checkNetwork();
     await this.checkOverlay();
     writeFileSync(path.join(this.outDir, "logs", `console-${journeyName}.log`), `${this.clean.lines.join("\n")}\n`);
     expect(this.clean.problems.length === 0, this.clean.problems.join("\n"));

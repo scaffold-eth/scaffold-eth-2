@@ -82,7 +82,7 @@ export const startApp = async (appDir: string, port: number, logDir: string): Pr
   }
   const app = startService("yarn start", "yarn", ["start"], {
     cwd: appDir,
-    env: { PORT: String(port) },
+    env: { PORT: String(port), NEXT_TELEMETRY_DISABLED: "1" },
     logFile: path.join(logDir, "start.log"),
     port,
   });
@@ -97,6 +97,7 @@ export const startApp = async (appDir: string, port: number, logDir: string): Pr
 export const buildApp = (appDir: string, logDir: string) =>
   runCommand("yarn", ["next:build"], {
     cwd: appDir,
+    env: { NEXT_TELEMETRY_DISABLED: "1" },
     logFile: path.join(logDir, "next-build.log"),
     timeoutMs: 10 * MINUTE,
   });
