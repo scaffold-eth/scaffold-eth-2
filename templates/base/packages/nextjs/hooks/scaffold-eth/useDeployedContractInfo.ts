@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useIsMounted } from "usehooks-ts";
 import { usePublicClient } from "wagmi";
 import { useSelectedNetwork } from "~~/hooks/scaffold-eth";
 import {
@@ -23,16 +22,18 @@ export function useDeployedContractInfo<TContractName extends ContractName>({
   contractName,
   chainId,
 }: UseDeployedContractConfig<TContractName>): DeployedContractData<TContractName> {
-  const isMounted = useIsMounted();
   const selectedNetwork = useSelectedNetwork(chainId);
   const deployedContract = contracts?.[selectedNetwork.id]?.[contractName as ContractName] as Contract<TContractName>;
   const [status, setStatus] = useState<ContractCodeStatus>(ContractCodeStatus.LOADING);
   const publicClient = usePublicClient({ chainId: selectedNetwork.id });
 
   useEffect(() => {
+    // Set on cleanup so a slow getCode for a previous contract or network can't overwrite the current status.
+    let ignore = false;
+
     const checkContractDeployment = async () => {
       try {
-        if (!isMounted() || !publicClient) return;
+        if (!publicClient) return;
 
         if (!deployedContract) {
           setStatus(ContractCodeStatus.NOT_FOUND);
@@ -42,6 +43,7 @@ export function useDeployedContractInfo<TContractName extends ContractName>({
         const code = await publicClient.getCode({
           address: deployedContract.address,
         });
+        if (ignore) return;
 
         // If contract code is `0x` => no contract deployed on that address
         if (code === "0x") {
@@ -50,13 +52,18 @@ export function useDeployedContractInfo<TContractName extends ContractName>({
         }
         setStatus(ContractCodeStatus.DEPLOYED);
       } catch (e) {
+        if (ignore) return;
         console.error(e);
         setStatus(ContractCodeStatus.NOT_FOUND);
       }
     };
 
     checkContractDeployment();
-  }, [isMounted, contractName, deployedContract, publicClient]);
+
+    return () => {
+      ignore = true;
+    };
+  }, [contractName, deployedContract, publicClient]);
 
   return {
     data: status === ContractCodeStatus.DEPLOYED ? deployedContract : undefined,

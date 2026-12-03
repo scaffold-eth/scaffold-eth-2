@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { PaginationButton, SearchBar, TransactionsTable } from "./_components";
 import type { NextPage } from "next";
 import { hardhat } from "viem/chains";
@@ -11,24 +11,12 @@ import { notification } from "~~/utils/scaffold-eth";
 const BlockExplorer: NextPage = () => {
   const { blocks, transactionReceipts, currentPage, hasNextPage, setCurrentPage, error } = useFetchBlocks();
   const { targetNetwork } = useTargetNetwork();
-  const [isLocalNetwork, setIsLocalNetwork] = useState(true);
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    if (targetNetwork.id !== hardhat.id) {
-      setIsLocalNetwork(false);
-    }
-  }, [targetNetwork.id]);
-
-  useEffect(() => {
-    if (targetNetwork.id === hardhat.id && error) {
-      setHasError(true);
-    }
-  }, [targetNetwork.id, error]);
+  const isLocalNetwork = targetNetwork.id === hardhat.id;
+  const hasError = isLocalNetwork && !!error;
 
   useEffect(() => {
     if (!isLocalNetwork) {
-      notification.error(
+      const toastId = notification.error(
         <>
           <p className="font-bold mt-0 mb-1">
             <code className="italic bg-base-300 text-base font-bold"> targetNetwork </code> is not localhost
@@ -46,6 +34,7 @@ const BlockExplorer: NextPage = () => {
           </p>
         </>,
       );
+      return () => notification.remove(toastId);
     }
   }, [
     isLocalNetwork,

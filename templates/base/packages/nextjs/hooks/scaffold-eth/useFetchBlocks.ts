@@ -99,12 +99,14 @@ const fetchPageItems = async (
 };
 
 export const useFetchBlocks = (addressFilter?: Address) => {
-  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [{ blocks, hasNextPage }, setBlocksPage] = useState<{ blocks: Block[]; hasNextPage: boolean }>({
+    blocks: [],
+    hasNextPage: false,
+  });
   const [transactionReceipts, setTransactionReceipts] = useState<{
     [key: string]: TransactionReceipt;
   }>({});
   const [currentPage, setCurrentPage] = useState(0);
-  const [hasNextPage, setHasNextPage] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
   const matchesAddressFilter = useCallback(
@@ -138,8 +140,10 @@ export const useFetchBlocks = (addressFilter?: Address) => {
         }),
       );
 
-      setBlocks(groupTransactionsByBlock(items));
-      setHasNextPage(fetchedItems.length > TRANSACTIONS_PER_PAGE);
+      setBlocksPage({
+        blocks: groupTransactionsByBlock(items),
+        hasNextPage: fetchedItems.length > TRANSACTIONS_PER_PAGE,
+      });
       setTransactionReceipts(prevReceipts => ({ ...prevReceipts, ...Object.assign({}, ...txReceipts) }));
     } catch (err) {
       setError(err instanceof Error ? err : new Error("An error occurred."));
@@ -183,7 +187,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
             }),
           );
 
-          setBlocks(prevBlocks => {
+          setBlocksPage(({ blocks: prevBlocks, hasNextPage: prevHasNextPage }) => {
             const latestBlockNumber = blockWithTxDetails.number!;
             const existingBlockIndex = prevBlocks.findIndex(block => block.number === latestBlockNumber);
 
@@ -199,9 +203,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
             );
 
             // More than one page of transactions are now in view, so a next page exists.
-            if (transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE) {
-              setHasNextPage(true);
-            }
+            const nextHasNextPage = prevHasNextPage || transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE;
 
             while (transactionsInTrimmedBlocks > TRANSACTIONS_PER_PAGE && trimmedBlocks.length > 0) {
               const removedBlock = trimmedBlocks.pop();
@@ -210,7 +212,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
               }
             }
 
-            return trimmedBlocks;
+            return { blocks: trimmedBlocks, hasNextPage: nextHasNextPage };
           });
 
           setTransactionReceipts(prevReceipts => ({ ...prevReceipts, ...Object.assign({}, ...receipts) }));
