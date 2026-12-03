@@ -1,5 +1,16 @@
 # create-eth
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- ae3dec8: New projects ship with 21 [ETHSkills](https://github.com/austintgriffith/ethskills) next to the Scaffold-ETH 2 skills in `.agents/skills/`, pinned in `skills-lock.json`. Run `yarn skills update` to refresh them. `create-eth` also links every skill into `.claude/skills/` for Claude Code.
+
+### Patch Changes
+
+- 19a8262: `yarn ipfs` runs from a Node script: it clears stale dev types before building, warns when the metadata points at localhost, and shows the keystore password prompt.
+- fefd5de: Fix React Doctor findings in the Next.js template: Fast Refresh no longer reloads the page when `components/Header.tsx` changes, the block explorer no longer shows a wrong "not localhost" toast after switching back to Hardhat, and icon-only controls get accessible names. `<html>` gets `lang="en"`, and the `htmlClassNames` and `globalClassNames` args from several extensions are joined with a space. `menuLinks` (`components/Header.tsx`) and `queryClient` (`components/ScaffoldEthAppWithProviders.tsx`) are no longer exported.
+
 ## 3.0.0-beta.0
 
 ### Major Changes
