@@ -3,7 +3,7 @@
 // A deploy first makes sure the Vercel project builds packages/nextjs (its Root Directory), so Vercel installs with
 // the root yarn.lock, resolutions and .yarnrc.yml.
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { isatty } from "node:tty";
@@ -34,6 +34,31 @@ if (!isDeploy || ["--help", "-h", "--version", "-v", "--dry"].some(flag => args.
   process.exit(0);
 }
 const deployArgs = args[0] === "deploy" ? args.slice(1) : args;
+
+// On Windows the CLI matches .vercelignore with backslash paths, and its `ignore` package (4.0.6) only turns those into
+// forward slashes when the path is all ASCII. A path like public\dévcon.png then matches `/*` and is left out of the upload.
+if (process.platform === "win32") {
+  const skip = new Set(["node_modules", ".next", ".vercel", "out"]);
+  const nonAscii = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (/[^\x00-\x7f]/.test(entry.name)) nonAscii.push(path.relative(repoRoot, full));
+      else if (entry.isDirectory()) walk(full);
+    }
+  };
+  walk(path.join(repoRoot, "packages", "nextjs"));
+  if (nonAscii.length > 0) {
+    console.error(
+      "Nothing was deployed. On Windows the Vercel CLI leaves out files and folders with non-ASCII names, " +
+        "so these would be missing from the deployment:\n" +
+        nonAscii.map(file => `  ${file}`).join("\n") +
+        "\nRename them to ASCII names, or deploy from macOS, Linux or WSL.",
+    );
+    process.exit(1);
+  }
+}
 
 // The user's flags that pick the account, team and project, in `--flag value` or `--flag=value` form
 const pickFlags = flags =>
