@@ -39,6 +39,7 @@ export const SearchBar = () => {
         type="text"
         value={searchInput}
         placeholder="Search by hash or address"
+        aria-label="Search by hash or address"
         onChange={e => setSearchInput(e.target.value)}
       />
       <button className="btn btn-sm btn-primary" type="submit">

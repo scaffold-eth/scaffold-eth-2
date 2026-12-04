@@ -1,0 +1,30 @@
+# `yarn vercel` uploads from the repo root, and the Vercel CLI does not read .gitignore.
+# Upload only what the frontend build needs: everything else stays on this machine.
+/*
+!/package.json
+!/yarn.lock
+!/.yarnrc.yml
+!/.yarn
+/.yarn/*
+!/.yarn/releases
+!/.yarn/patches
+!/.yarn/plugins
+!/packages
+/packages/*/*
+!/packages/*/package.json
+# packages/foundry copies this file in its postinstall
+!/packages/*/.env.example
+!/packages/nextjs/*
+# TODO: remove the next line once the Vercel CLI fixes https://github.com/vercel/vercel/issues/17879
+# On Windows the CLI leaves backslashes in paths with non-ASCII names, so the rule above misses them.
+!/packages\\nextjs\\*
+# Exclude again what the Vercel CLI excludes by default
+node_modules
+.next
+.vercel
+.env.local
+.env.*.local
+.DS_Store
+# Local output, and the bgipfs config that can hold an API key
+/packages/nextjs/out
+/packages/nextjs/ipfs-upload.config.json

@@ -10,8 +10,8 @@
     "format": "prettier --write . '!(node_modules|.next)/**/*'",
     "serve": "next start",
     "start": "next dev",
-    "vercel": "vercel --build-env YARN_ENABLE_IMMUTABLE_INSTALLS=false --build-env ENABLE_EXPERIMENTAL_COREPACK=1 --build-env VERCEL_TELEMETRY_DISABLED=1",
-    "vercel:yolo": "vercel --build-env YARN_ENABLE_IMMUTABLE_INSTALLS=false --build-env ENABLE_EXPERIMENTAL_COREPACK=1 --build-env NEXT_PUBLIC_IGNORE_BUILD_ERROR=true --build-env VERCEL_TELEMETRY_DISABLED=1",
+    "vercel": "node scripts/vercel.mjs",
+    "vercel:yolo": "node scripts/vercel.mjs deploy --build-env NEXT_PUBLIC_IGNORE_BUILD_ERROR=true",
     "ipfs": "node scripts/ipfs.mjs",
     "vercel:login": "vercel login"
   },
@@ -55,6 +55,5 @@
     "type-fest": "~5.10.0",
     "typescript": "~6.0.3",
     "vercel": "~62.2.0"
-  },
-  "packageManager": "yarn@4.18.1"
+  }
 }
