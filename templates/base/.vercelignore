@@ -15,6 +15,9 @@
 # packages/foundry copies this file in its postinstall
 !/packages/*/.env.example
 !/packages/nextjs/*
+# TODO: remove the next line once the Vercel CLI fixes https://github.com/vercel/vercel/issues/17879
+# On Windows the CLI leaves backslashes in paths with non-ASCII names, so the rule above misses them.
+!/packages\\nextjs\\*
 # Exclude again what the Vercel CLI excludes by default
 node_modules
 .next
