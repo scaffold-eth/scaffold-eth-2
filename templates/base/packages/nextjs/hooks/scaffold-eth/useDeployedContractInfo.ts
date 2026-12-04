@@ -1,13 +1,7 @@
-import { useEffect, useState } from "react";
-import { usePublicClient } from "wagmi";
+import { useBytecode } from "wagmi";
 import { useSelectedNetwork } from "~~/hooks/scaffold-eth";
-import {
-  Contract,
-  ContractCodeStatus,
-  ContractName,
-  UseDeployedContractConfig,
-  contracts,
-} from "~~/utils/scaffold-eth/contract";
+import scaffoldConfig from "~~/scaffold.config";
+import { Contract, ContractName, UseDeployedContractConfig, contracts } from "~~/utils/scaffold-eth/contract";
 
 type DeployedContractData<TContractName extends ContractName> = {
   data: Contract<TContractName> | undefined;
@@ -24,49 +18,22 @@ export function useDeployedContractInfo<TContractName extends ContractName>({
 }: UseDeployedContractConfig<TContractName>): DeployedContractData<TContractName> {
   const selectedNetwork = useSelectedNetwork(chainId);
   const deployedContract = contracts?.[selectedNetwork.id]?.[contractName as ContractName] as Contract<TContractName>;
-  const [status, setStatus] = useState<ContractCodeStatus>(ContractCodeStatus.LOADING);
-  const publicClient = usePublicClient({ chainId: selectedNetwork.id });
 
-  useEffect(() => {
-    // Set on cleanup so a slow getCode for a previous contract or network can't overwrite the current status.
-    let ignore = false;
-
-    const checkContractDeployment = async () => {
-      try {
-        if (!publicClient) return;
-
-        if (!deployedContract) {
-          setStatus(ContractCodeStatus.NOT_FOUND);
-          return;
-        }
-
-        const code = await publicClient.getCode({
-          address: deployedContract.address,
-        });
-        if (ignore) return;
-
-        // If contract code is `0x` => no contract deployed on that address
-        if (code === "0x") {
-          setStatus(ContractCodeStatus.NOT_FOUND);
-          return;
-        }
-        setStatus(ContractCodeStatus.DEPLOYED);
-      } catch (e) {
-        if (ignore) return;
-        console.error(e);
-        setStatus(ContractCodeStatus.NOT_FOUND);
-      }
-    };
-
-    checkContractDeployment();
-
-    return () => {
-      ignore = true;
-    };
-  }, [contractName, deployedContract, publicClient]);
+  // The query is keyed by address and chain, so the result always belongs to the current contract and network.
+  const { data: bytecode, isFetched } = useBytecode({
+    address: deployedContract?.address,
+    chainId: selectedNetwork.id,
+    query: {
+      // viem already retries a failed request, and `refetchInterval` repeats a failed check.
+      retry: false,
+      // Keep checking while the address has no code, so a later `yarn deploy` to the same address is picked up.
+      refetchInterval: query => (query.state.data ? false : scaffoldConfig.pollingInterval),
+    },
+  });
 
   return {
-    data: status === ContractCodeStatus.DEPLOYED ? deployedContract : undefined,
-    isLoading: status === ContractCodeStatus.LOADING,
+    data: bytecode ? deployedContract : undefined,
+    // `isFetched` stays true during re-checks, so a missing contract doesn't flip back to loading.
+    isLoading: Boolean(deployedContract) && !isFetched,
   };
 }
