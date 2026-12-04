@@ -1,5 +1,11 @@
 # create-eth
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 77d6cb4: `yarn vercel` deploys from the monorepo root, so Vercel installs with the project's `yarn.lock`, `resolutions` and `.yarnrc.yml`
+
 ## 3.0.0-beta.1
 
 ### Minor Changes

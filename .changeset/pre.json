@@ -8,6 +8,7 @@
     "ethskills-agent-linking",
     "ipfs-script",
     "move-to-scaffold-eth-2",
-    "react-doctor-fixes"
+    "react-doctor-fixes",
+    "vercel-from-root"
   ]
 }
