@@ -124,16 +124,17 @@ const contents = ({ preContent, configOverrides }) => {
   const finalConfig = deepMerge(defaultConfig, configOverrides[0] || {});
 
   return `import "dotenv/config";
-import { defineConfig, overrideTask } from "hardhat/config";
+import { configVariable, defineConfig, overrideTask } from "hardhat/config";
 import hardhatToolbox from "@nomicfoundation/hardhat-toolbox-mocha-ethers";
 import HardhatDeploy from "hardhat-deploy";
 import generateTsAbis from "./scripts/generateTsAbis.js";
+import { deployerKeyName } from "./scripts/keystoreHelpers.js";
 ${preContent[0] || ''}
 
-// If not set, it uses the hardhat account 0 private key.
-// You can generate a random account with \`yarn generate\` or \`yarn account:import\` to import your existing PK
-const deployerPrivateKey =
-  process.env.__RUNTIME_DEPLOYER_PRIVATE_KEY ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+// Live networks sign with a key from Hardhat's encrypted keystore (\`yarn generate\` or \`yarn account:import\`).
+// DEPLOYER_ACCOUNT picks the key: unset = SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY, "dev" = SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV,
+// anything else = that key name. An env var named like the key overrides the keystore.
+const deployerPrivateKey = configVariable(deployerKeyName());
 
 // If not set, it uses ours Alchemy's default API key.
 // You can get your own at https://dashboard.alchemyapi.io

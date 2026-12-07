@@ -1,33 +1,24 @@
-import * as dotenv from "dotenv";
-dotenv.config();
-import { ethers, Wallet } from "ethers";
+import { ethers } from "ethers";
 import QRCode from "qrcode";
-import { config } from "hardhat";
-import password from "@inquirer/password";
+import { getHre, parseKeystoreArgs, readDeployerKey } from "./keystoreHelpers.js";
 
 async function main() {
-  const encryptedKey = process.env.DEPLOYER_PRIVATE_KEY_ENCRYPTED;
+  const { keyName, dev } = parseKeystoreArgs("yarn account [--dev] [--name <KEY_NAME>]");
 
-  if (!encryptedKey) {
-    console.log("🚫️ You don't have a deployer account. Run `yarn generate` or `yarn account:import` first");
-    return;
-  }
-
-  const pass = await password({ message: "Enter your password to decrypt the private key:" });
-  let wallet: Wallet;
+  const privateKey = await readDeployerKey(keyName, dev);
+  let address: string;
   try {
-    wallet = (await Wallet.fromEncryptedJson(encryptedKey, pass)) as Wallet;
+    address = new ethers.Wallet(privateKey.trim()).address;
   } catch {
-    console.log("❌ Failed to decrypt private key. Wrong password?");
-    return;
+    console.error(`❌ Invalid private key stored under "${keyName}". Expected a 32-byte hex private key.`);
+    process.exit(1);
   }
-
-  const address = wallet.address;
+  console.log(`\n🔐 Deployer key: ${keyName}`);
   console.log(await QRCode.toString(address, { type: "terminal", small: true }));
   console.log("Public address:", address, "\n");
 
   // Balance on each network
-  const availableNetworks = config.networks;
+  const availableNetworks = (await getHre()).config.networks;
   for (const networkName in availableNetworks) {
     try {
       const network = availableNetworks[networkName];

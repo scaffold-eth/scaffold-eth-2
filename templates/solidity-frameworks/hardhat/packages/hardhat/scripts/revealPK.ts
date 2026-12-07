@@ -1,28 +1,12 @@
-import * as dotenv from "dotenv";
-dotenv.config();
-import { Wallet } from "ethers";
-import password from "@inquirer/password";
+import { parseKeystoreArgs, readDeployerKey } from "./keystoreHelpers.js";
 
 async function main() {
-  const encryptedKey = process.env.DEPLOYER_PRIVATE_KEY_ENCRYPTED;
-
-  if (!encryptedKey) {
-    console.log("🚫️ You don't have a deployer account. Run `yarn generate` or `yarn account:import` first");
-    return;
-  }
+  const { keyName, dev } = parseKeystoreArgs("yarn account:reveal-pk [--dev] [--name <KEY_NAME>]");
 
   console.log("👀 This will reveal your private key on the console.\n");
+  const privateKey = await readDeployerKey(keyName, dev);
 
-  const pass = await password({ message: "Enter your password to decrypt the private key:" });
-  let wallet: Wallet;
-  try {
-    wallet = (await Wallet.fromEncryptedJson(encryptedKey, pass)) as Wallet;
-  } catch {
-    console.log("❌ Failed to decrypt private key. Wrong password?");
-    return;
-  }
-
-  console.log("\n🔑 Private key:", wallet.privateKey);
+  console.log(`\n🔑 Private key (${keyName}):`, privateKey);
 }
 
 main().catch(error => {

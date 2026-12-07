@@ -53,10 +53,11 @@ yarn compile        # Compile Solidity contracts
 # Contract verification (works for both)
 yarn verify --network <network>
 
-# Account management (works for both)
+# Account management (works for both; Hardhat flags below)
 yarn generate            # Generate new deployer account
 yarn account:import      # Import existing private key
 yarn account             # View current account info
+yarn account:reveal-pk   # Print the deployer private key
 
 # Deploy to live network
 yarn deploy --network <network>   # e.g., sepolia, mainnet, base
@@ -81,6 +82,10 @@ yarn vercel --prod # for deployment of frontend
     export default deployScript(async env => { /* ... */ }, { tags: ["MyContract"] });
     \`\`\`
   - \`yarn deploy --tags MyContract\`
+- Deployer accounts live in Hardhat's global per-user encrypted keystore, not \`.env\`:
+  - \`yarn generate\` / \`yarn account:import\` save \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` in the password-protected production keystore. \`--dev\` saves \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV\` in the development keystore (no password), \`--name <NAME>\` picks another key name (use this for a separate per-project key), \`--force\` overwrites an existing key globally across every project using that key. \`yarn account\` and \`yarn account:reveal-pk\` take \`--dev\` / \`--name <NAME>\` too.
+  - \`DEPLOYER_ACCOUNT\` (env or \`packages/hardhat/.env\`) picks the key live networks sign with: unset = \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\`, \`dev\` = \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV\`, any other value = that key name. An env var named like the key overrides the keystore; with \`CI\` set, Hardhat skips keystores entirely.
+  - On a live network \`yarn deploy\` asks for confirmation. Without a terminal it fails and names \`--skip-prompts\`; confirm the target network with the user before passing \`--skip-prompts\`.
 
 #### Foundry Flavor
 
