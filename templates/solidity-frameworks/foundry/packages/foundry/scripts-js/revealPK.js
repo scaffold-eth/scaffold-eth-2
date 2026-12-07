@@ -1,37 +1,23 @@
-import { listKeystores } from "./listKeystores.js";
-import { execSync } from "child_process";
+import { spawnSync } from "child_process";
+import {
+  DEV_KEYSTORES_DIR,
+  KEYSTORES_DIR,
+  cleanFoundryEnv,
+  devPasswordEnv,
+  parseKeystoreArgs,
+  requireInteractiveTty,
+} from "./keystoreHelpers.js";
 
-async function revealPk() {
-  try {
-    console.log("👀 This will reveal your private key on the console.");
+const { keyName, dev } = parseKeystoreArgs("yarn account:reveal-pk [--dev] [--name <NAME>]");
+if (!dev) requireInteractiveTty(`Revealing production keystore "${keyName}"`, ["CAST_UNSAFE_PASSWORD"]);
 
-    const selectedKeystore = await listKeystores(
-      "Select a keystore to reveal its private key (enter the number, e.g., 1): ",
-    );
-
-    if (!selectedKeystore) {
-      console.error("❌ No keystore selected");
-      process.exit(1);
-    }
-
-    try {
-      const revealPKCommand = `cast wallet decrypt-keystore ${selectedKeystore}`;
-
-      const revealPKResult = execSync(revealPKCommand).toString().trim();
-
-      console.log(`\n🔑 ${revealPKResult}`);
-    } catch (error) {
-      console.error("\n❌ Failed to decrypt keystore. Wrong password?");
-      process.exit(1);
-    }
-  } catch (error) {
-    console.error("\n❌ Error revealing private key:");
-    console.error(error.message);
-    process.exit(1);
-  }
-}
-
-revealPk().catch(error => {
-  console.error("\n❌ Unexpected error:", error);
+console.log("👀 This will reveal your private key on the console.\n");
+const result = spawnSync(
+  "cast",
+  ["wallet", "decrypt-keystore", "--keystore-dir", dev ? DEV_KEYSTORES_DIR : KEYSTORES_DIR, "--", keyName],
+  { stdio: "inherit", env: dev ? devPasswordEnv("CAST_UNSAFE_PASSWORD") : cleanFoundryEnv() },
+);
+if (result.status !== 0) {
+  console.error(`\n❌ Failed to decrypt keystore "${keyName}". Wrong password, or no terminal to type it in?`);
   process.exit(1);
-});
+}

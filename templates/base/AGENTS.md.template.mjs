@@ -53,11 +53,11 @@ yarn compile        # Compile Solidity contracts
 # Contract verification (works for both)
 yarn verify --network <network>
 
-# Account management (works for both; Hardhat flags below)
-yarn generate            # Generate new deployer account
-yarn account:import      # Import existing private key
-yarn account             # View current account info
-yarn account:reveal-pk   # Print the deployer private key
+# Account management (works for both; see "Deployer keys" below)
+yarn generate [--dev] [--name <NAME>] [--force]         # Generate new deployer key
+yarn account:import [--dev] [--name <NAME>] [--force]   # Import existing private key
+yarn account [--dev] [--name <NAME>]                    # View deployer address and balances
+yarn account:reveal-pk [--dev] [--name <NAME>]          # Print the deployer private key
 
 # Deploy to live network
 yarn deploy --network <network>   # e.g., sepolia, mainnet, base
@@ -82,10 +82,8 @@ yarn vercel --prod # for deployment of frontend
     export default deployScript(async env => { /* ... */ }, { tags: ["MyContract"] });
     \`\`\`
   - \`yarn deploy --tags MyContract\`
-- Deployer accounts live in Hardhat's global per-user encrypted keystore, not \`.env\`:
-  - \`yarn generate\` / \`yarn account:import\` save \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` in the password-protected production keystore. \`--dev\` saves \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV\` in the development keystore (no password), \`--name <NAME>\` picks another key name (use this for a separate per-project key), \`--force\` overwrites an existing key globally across every project using that key. \`yarn account\` and \`yarn account:reveal-pk\` take \`--dev\` / \`--name <NAME>\` too.
-  - \`DEPLOYER_ACCOUNT\` (env or \`packages/hardhat/.env\`) picks the key live networks sign with: unset = \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\`, \`dev\` = \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV\`, any other value = that key name. An env var named like the key overrides the keystore; with \`CI\` set, Hardhat skips keystores entirely.
-  - On a live network \`yarn deploy\` asks for confirmation. Without a terminal it fails and names \`--skip-prompts\`; confirm the target network with the user before passing \`--skip-prompts\`.
+- Deployer keys live in Hardhat's encrypted keystore: the default key is \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\`, the \`--dev\` key is \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY_DEV\`, and custom names use letters, digits, and underscores. An env var named like the key overrides the keystore; with \`CI\` set, Hardhat skips keystores entirely.
+- On a live network \`yarn deploy\` asks for confirmation. Without a terminal it fails and names \`--skip-prompts\`; confirm the target network with the user before passing \`--skip-prompts\`.
 
 #### Foundry Flavor
 
@@ -96,9 +94,13 @@ yarn vercel --prod # for deployment of frontend
 - Config: \`packages/foundry/foundry.toml\`
 - Deploying a specific contract:
   - Create a separate deployment script and run \`yarn deploy --file DeployYourContract.s.sol\`
+- Deployer keys are Foundry keystores: the default is \`scaffold-eth-deployer\` in \`~/.foundry/keystores/\` (password prompt), the \`--dev\` key is \`scaffold-eth-deployer-dev\` in \`~/.foundry/dev-keystores/\` (unlocked by \`~/.foundry/scaffold-eth-dev.password\`), and custom names start with a letter, digit, or \`_\` and use letters, digits, \`-\`, and \`_\`. \`yarn deploy --keystore <NAME>\` overrides \`DEPLOYER_ACCOUNT\` for one deploy. Localhost signs with \`LOCALHOST_KEYSTORE_ACCOUNT\` (\`scaffold-eth-default\`) unless \`--keystore\` is passed. Note: \`yarn account:import\` requires an interactive terminal for the private key prompt (\`cast wallet import --interactive\`); headless agents should use \`yarn generate --dev\`.
 
 #### Both Flavors
 
+- Deployer keys are global per user, not stored in \`.env\`:
+  - \`yarn generate\` / \`yarn account:import\` save the default key in the password-protected production keystore. \`--dev\` saves the dev key with no password prompt (use \`yarn generate --dev\` when no one can type a password, e.g. agents), \`--name <NAME>\` picks another key name (use this for a separate per-project key), \`--force\` overwrites an existing key globally across every project using that key. \`yarn account\` and \`yarn account:reveal-pk\` take \`--dev\` / \`--name <NAME>\` too.
+  - \`DEPLOYER_ACCOUNT\` (env or the contracts package \`.env\`) picks the key live networks sign with: unset = default key, \`dev\` = dev key, any other value = that key name. Write commands ignore it.
 - After \`yarn deploy\`, ABIs are auto-generated to \`packages/nextjs/contracts/deployedContracts.ts\`
 
 ### Frontend Contract Interaction

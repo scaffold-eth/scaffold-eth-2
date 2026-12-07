@@ -1,17 +1,19 @@
-import { listKeystores } from "./listKeystores.js";
-import { execSync } from "child_process";
-import dotenv from "dotenv";
+import { spawnSync } from "child_process";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { toString } from "qrcode";
 import { readFileSync } from "fs";
 import { parse } from "toml";
 import { createPublicClient, formatEther, http } from "viem";
+import {
+  cleanFoundryEnv,
+  keystorePath,
+  parseKeystoreArgs,
+  readDevPasswordFile,
+  requireInteractiveTty,
+} from "./keystoreHelpers.js";
 
-// Load environment variables
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-dotenv.config({ path: join(__dirname, "..", ".env") });
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const ALCHEMY_API_KEY = process.env.ALCHEMY_API_KEY || "IZYEU2cWBgnFmgiTAgpWD";
 
@@ -59,45 +61,22 @@ async function getBalanceForEachNetwork(address) {
   }
 }
 
-async function checkAccountBalance() {
-  try {
-    // Step 1: List accounts and let user select one
-    console.log("📋 Listing available accounts...");
-    const selectedKeystore = await listKeystores(
-      "Select a keystore to display its balance (enter the number, e.g., 1): ",
-    );
+const { keyName, dev } = parseKeystoreArgs("yarn account [--dev] [--name <NAME>]");
+if (!dev) requireInteractiveTty(`Reading production keystore "${keyName}"`, ["ETH_PASSWORD"]);
 
-    if (!selectedKeystore) {
-      console.error("❌ No keystore selected");
-      process.exit(1);
-    }
-
-    // Step 2: Get the address of the selected account
-    console.log(`\n🔍 Getting address for keystore: ${selectedKeystore}`);
-    const addressCommand = `cast wallet address --account ${selectedKeystore}`;
-
-    let address;
-    try {
-      address = execSync(addressCommand).toString().trim();
-      console.log("\n💰 Checking balances across networks...");
-      console.log("\n");
-      await getBalanceForEachNetwork(address);
-    } catch (error) {
-      console.error(`❌ Error getting address: ${error.message}`);
-      process.exit(1);
-    }
-  } catch (error) {
-    console.error(`\n❌ Error: ${error.message}`);
-    process.exit(1);
-  }
+// Prod keystores ask for their password in the terminal; dev keystores read the dev password file.
+const walletArgs = dev
+  ? ["--keystore", keystorePath(keyName, true), "--password-file", readDevPasswordFile()]
+  : ["--account", keyName];
+const result = spawnSync("cast", ["wallet", "address", ...walletArgs], {
+  stdio: ["inherit", "pipe", "inherit"],
+  encoding: "utf-8",
+  env: cleanFoundryEnv(),
+});
+if (result.status !== 0) {
+  console.error(`❌ Couldn't read keystore "${keyName}". Wrong password, or no terminal to type it in?`);
+  process.exit(1);
 }
 
-// Run the function if this script is called directly
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  checkAccountBalance().catch(error => {
-    console.error(error);
-    process.exit(1);
-  });
-}
-
-export { checkAccountBalance };
+console.log(`\n🔐 Keystore: ${keyName}`);
+await getBalanceForEachNetwork(result.stdout.trim());

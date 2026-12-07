@@ -16,9 +16,11 @@ import "../contracts/YourContract.sol";
  */
 contract DeployYourContract is ScaffoldETHDeploy {
     /**
-     * @dev Deployer setup based on `ETH_KEYSTORE_ACCOUNT` in `.env`:
-     *      - "scaffold-eth-default": Uses Anvil's account #9 (0xa0Ee7A142d267C1f36714E4a8F75612F20a79720), no password prompt
-     *      - "scaffold-eth-custom": requires password used while creating keystore
+     * @dev Deployer keystore (see `.env`):
+     *      - localhost: `LOCALHOST_KEYSTORE_ACCOUNT` ("scaffold-eth-default" = Anvil's account #9
+     *        0xa0Ee7A142d267C1f36714E4a8F75612F20a79720, no password prompt)
+     *      - live networks: `DEPLOYER_ACCOUNT` (unset = "scaffold-eth-deployer", password prompt;
+     *        "dev" = "scaffold-eth-deployer-dev", no password prompt)
      *
      * Note: Must use ScaffoldEthDeployerRunner modifier to:
      *      - Setup correct `deployer` account and fund it

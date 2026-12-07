@@ -1,73 +1,43 @@
-import { spawn } from "child_process";
-import { createInterface } from "readline";
-import { config } from "dotenv";
-import { stdin as input, stdout as output } from "process";
-config();
+import { spawnSync } from "child_process";
+import { mkdtempSync, renameSync, rmSync } from "fs";
+import { join } from "path";
+import {
+  DEV_KEYSTORES_DIR,
+  KEYSTORES_DIR,
+  cleanFoundryEnv,
+  devPasswordEnv,
+  keystorePath,
+  parseKeystoreArgs,
+  printDeployHint,
+  requireInteractiveTty,
+} from "./keystoreHelpers.js";
 
-/**
- * Prompts the user for input with the given question
- * @param {string} question - The question to ask the user
- * @returns {Promise<string>} - The user's response
- */
-function prompt(question) {
-  const rl = createInterface({
-    input,
-    output,
+const { keyName, dev, force } = parseKeystoreArgs("yarn account:import [--dev] [--name <NAME>] [--force]", {
+  write: true,
+});
+
+// `cast wallet import --interactive` reads the private key from /dev/tty.
+requireInteractiveTty("Importing a keystore with `yarn account:import`");
+
+const targetDir = dev ? DEV_KEYSTORES_DIR : KEYSTORES_DIR;
+// `cast wallet import` refuses to overwrite, so --force stages in a private temp dir on the
+// same filesystem and atomically swaps the file into place only on success.
+const stagingDir = force ? mkdtempSync(join(targetDir, ".se2-import-")) : targetDir;
+
+console.log("👛 Importing wallet\n");
+try {
+  const result = spawnSync("cast", ["wallet", "import", "--keystore-dir", stagingDir, "--interactive", "--", keyName], {
+    stdio: "inherit",
+    env: dev ? devPasswordEnv("CAST_UNSAFE_PASSWORD", { write: true }) : cleanFoundryEnv(),
   });
-
-  return new Promise(resolve => {
-    rl.question(question, answer => {
-      rl.close();
-      resolve(answer);
-    });
-  });
-}
-
-/**
- * Main function to import an account
- */
-async function importAccount() {
-  try {
-    // Get account name from command line args or prompt user
-    let accountName = process.argv[2];
-    if (!accountName) {
-      accountName = await prompt("\nEnter account name (e.g., my-keystore): ");
-
-      if (!accountName.trim()) {
-        console.error("\n❌ Account name cannot be empty");
-        process.exit(1);
-      }
-    }
-
-    // Check if account name is scaffold-eth-default
-    if (accountName === "scaffold-eth-default") {
-      console.error("\n❌ Cannot use 'scaffold-eth-default' as account name. This is reserved for local development.");
-      process.exit(1);
-    }
-
-    const importProcess = spawn("cast", ["wallet", "import", accountName, "--interactive"], {
-      stdio: "inherit",
-      shell: true,
-      cwd: process.cwd(),
-    });
-
-    // Handle process completion
-    importProcess.on("close", code => {
-      if (code === 0) {
-        process.exit(0);
-      } else {
-        console.error(`\n❌ Failed to import account. Error code: ${code}`);
-        process.exit(1);
-      }
-    });
-  } catch (error) {
-    console.error("\n❌ Error importing account:", error);
+  if (result.status !== 0) {
+    console.error(`\n❌ Failed to import keystore "${keyName}". Paste the private key in a terminal.`);
     process.exit(1);
   }
+  if (force) renameSync(join(stagingDir, keyName), keystorePath(keyName, dev));
+} finally {
+  if (force) rmSync(stagingDir, { recursive: true, force: true });
 }
 
-// Run the import function
-importAccount().catch(error => {
-  console.error("\n❌ Unexpected error:", error);
-  process.exit(1);
-});
+console.log(`🔐 Saved as "${keyName}" in ${targetDir}`);
+printDeployHint(keyName);

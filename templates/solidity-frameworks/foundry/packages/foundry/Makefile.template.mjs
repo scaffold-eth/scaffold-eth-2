@@ -26,6 +26,8 @@ fork: setup-anvil-wallet
 # foundry.toml, not the target chain's fork, so it under-estimates gas on Amsterdam
 # chains (EIP-8037). Remove once forge resolves the Ethereum hardfork from the RPC
 # or once Amsterdam is active on every network in foundry.toml.
+# The signer comes from Foundry's env vars, set by scripts-js/parseArgs.js: ETH_KEYSTORE_ACCOUNT for
+# ~/.foundry/keystores, or ETH_KEYSTORE + ETH_PASSWORD (password file) for dev keystores.
 deploy:
 	@if [ ! -f "$(DEPLOY_SCRIPT)" ]; then \
 		echo "Error: Deploy script '$(DEPLOY_SCRIPT)' not found"; \
