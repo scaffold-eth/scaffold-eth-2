@@ -1,6 +1,6 @@
 // Builds the static export and uploads `out/` to BuidlGuidl IPFS (`yarn ipfs`).
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const UPLOAD_URL = "https://upload.bgipfs.com";
 const GATEWAY_URL = "https://community.bgipfs.com/ipfs";
@@ -23,14 +23,6 @@ const runYarn = (args, failMessage, env = {}) => {
   });
   if (status !== 0) fail(failMessage, error);
 };
-
-// Next's default type check (`experimental.useTypeScriptCli`) includes .next/dev/types, so a route deleted
-// since the last `next dev` fails the build with TS2307.
-try {
-  rmSync(".next/dev/types", { recursive: true, force: true });
-} catch (error) {
-  console.warn(`⚠️  Could not delete .next/dev/types: ${error.message}`);
-}
 
 runYarn(["build"], "Build failed", { NEXT_PUBLIC_IPFS_BUILD: "true" });
 
