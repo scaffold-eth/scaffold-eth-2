@@ -124,16 +124,15 @@ const contents = ({ preContent, configOverrides }) => {
   const finalConfig = deepMerge(defaultConfig, configOverrides[0] || {});
 
   return `import "dotenv/config";
-import { defineConfig, overrideTask } from "hardhat/config";
+import { configVariable, defineConfig, overrideTask } from "hardhat/config";
 import hardhatToolbox from "@nomicfoundation/hardhat-toolbox-mocha-ethers";
 import HardhatDeploy from "hardhat-deploy";
 import generateTsAbis from "./scripts/generateTsAbis.js";
 ${preContent[0] || ''}
 
-// If not set, it uses the hardhat account 0 private key.
-// You can generate a random account with \`yarn generate\` or \`yarn account:import\` to import your existing PK
-const deployerPrivateKey =
-  process.env.__RUNTIME_DEPLOYER_PRIVATE_KEY ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+// Live networks sign with SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY from Hardhat's encrypted keystore
+// (\`yarn generate\` or \`yarn account:import\`), or the same-named env var in CI.
+const deployerPrivateKey = configVariable("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY");
 
 // If not set, it uses ours Alchemy's default API key.
 // You can get your own at https://dashboard.alchemyapi.io
@@ -144,8 +143,23 @@ export const etherscanApiKey = process.env.ETHERSCAN_API_KEY || "DNXJA8RX2Q3VZ4U
 const deployTasks = [
   overrideTask("deploy")
     .setInlineAction(async (args, _hre, runSuper) => {
-      // Run the original deploy task
-      await runSuper(args);
+      try {
+        // Run the original deploy task
+        await runSuper(args);
+      } catch (error) {
+        const err = error as { number?: number; message?: string };
+        if (err?.number === 7 && err.message?.includes("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY")) {
+          console.error(
+            '\\n🚫 No deployer account found ("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY").\\n\\n' +
+              "Next steps:\\n" +
+              "  - Generate a new account: yarn generate\\n" +
+              "  - Import an existing private key: yarn account:import\\n",
+          );
+          process.exitCode = 1;
+          return;
+        }
+        throw error;
+      }
       // Force run the generateTsAbis script
       await generateTsAbis();
     })

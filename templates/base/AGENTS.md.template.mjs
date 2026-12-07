@@ -57,6 +57,7 @@ yarn verify --network <network>
 yarn generate            # Generate new deployer account
 yarn account:import      # Import existing private key
 yarn account             # View current account info
+yarn account:reveal-pk   # Print the deployer private key
 
 # Deploy to live network
 yarn deploy --network <network>   # e.g., sepolia, mainnet, base
@@ -81,6 +82,9 @@ yarn vercel --prod # for deployment of frontend
     export default deployScript(async env => { /* ... */ }, { tags: ["MyContract"] });
     \`\`\`
   - \`yarn deploy --tags MyContract\`
+- Deployer accounts live in Hardhat's global per-user encrypted keystore, not \`.env\`:
+  - \`yarn generate\` / \`yarn account:import\` save \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` in Hardhat's password-protected keystore (\`--force\` overwrites an existing key globally across projects sharing it). Live-network deploys and account commands prompt for that password in a terminal; ask the user to run them, or set \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` as an env var in CI.
+  - On a live network \`yarn deploy\` asks for confirmation. Without a terminal it fails and names \`--skip-prompts\`; confirm the target network with the user before passing \`--skip-prompts\`.
 
 #### Foundry Flavor
 
