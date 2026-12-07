@@ -36,5 +36,7 @@ export const useScaffoldWatchContractEvent = <
     chainId: selectedNetwork.id,
     onLogs: (logs: Log[]) => onLogs(logs as Parameters<typeof onLogs>[0]),
     eventName,
+    // Don't watch until the contract is found.
+    enabled: Boolean(deployedContractData),
   });
 };

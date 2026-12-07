@@ -33,7 +33,8 @@ export function useDeployedContractInfo<TContractName extends ContractName>({
 
   return {
     data: bytecode ? deployedContract : undefined,
-    // `isFetched` stays true during re-checks, so a missing contract doesn't flip back to loading.
+    // `isFetched` turns true after the first check, failed or not, and stays true. TanStack's `isLoading` is not
+    // enough: after a failed check (RPC down) there is no data, so it would turn true again on every re-check.
     isLoading: Boolean(deployedContract) && !isFetched,
   };
 }
