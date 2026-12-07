@@ -1,8 +1,6 @@
-// Layout of the three main pages at desktop and phone size. See ../lib/layout.ts for what is measured.
-
 import { DESKTOP, MOBILE } from "../lib/browser.ts";
 import { expectNoProblems } from "../lib/checks.ts";
-import { checkLayout, type Control } from "../lib/layout.ts";
+import { type Control, layoutProblems, measure } from "../lib/layout.ts";
 import type { Session } from "./session.ts";
 
 const BALANCE = String.raw`^\d+\.\d{4}\s*ETH$`;
@@ -11,19 +9,24 @@ const SHORT_ADDRESS = String.raw`^0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}$`;
 const header = (session: Session, viewport: "desktop" | "mobile"): Control[] => [
   ...(viewport === "desktop"
     ? ([
-        { name: "the Home link", region: "header", css: 'a[href="/"]', text: "^Home$" },
-        { name: "the Debug Contracts link", region: "header", css: 'a[href="/debug"]', text: "^Debug Contracts$" },
+        { name: "the Home link", region: "header", css: 'a[href="/"]', textPattern: "^Home$" },
+        {
+          name: "the Debug Contracts link",
+          region: "header",
+          css: 'a[href="/debug"]',
+          textPattern: "^Debug Contracts$",
+        },
       ] as const)
     : ([{ name: "the burger button", region: "header", css: 'summary[aria-label="Menu"]' }] as const)),
-  { name: "the balance", region: "header", css: "button", text: BALANCE },
-  { name: "the network name", region: "header", css: "span", text: `^${session.chainName}$` },
-  { name: "the wallet address", region: "header", css: "summary", text: SHORT_ADDRESS },
+  { name: "the balance", region: "header", css: "button", textPattern: BALANCE },
+  { name: "the network name", region: "header", css: "span", textPattern: `^${session.chainName}$` },
+  { name: "the wallet address", region: "header", css: "summary", textPattern: SHORT_ADDRESS },
   { name: "the faucet button", region: "header", css: 'button[aria-label="Grab funds from faucet"]' },
 ];
 
 const FOOTER: Control[] = [
-  { name: "the Faucet button", region: "footer", css: 'label[for="faucet-modal"]', text: "^Faucet$" },
-  { name: "the Block Explorer button", region: "footer", css: 'a[href="/blockexplorer"]', last: true },
+  { name: "the Faucet button", region: "footer", css: 'label[for="faucet-modal"]', textPattern: "^Faucet$" },
+  { name: "the Block Explorer button", region: "footer", css: 'a[href="/blockexplorer"]', lastMatch: true },
   { name: "the theme toggle", region: "footer", css: 'input[aria-label="Dark mode"]' },
 ];
 
@@ -44,8 +47,8 @@ const PAGES: { name: string; path: string; ready: string[]; controls: Control[] 
     ready: ["YourContract", "totalCounter", "setGreeting"],
     controls: [
       { name: "the greeting input", region: "page", css: 'input[placeholder="string _newGreeting"]' },
-      { name: "the Send button", region: "page", css: "button", text: "^Send" },
-      { name: "the Read button", region: "page", css: "button", text: "^Read" },
+      { name: "the Send button", region: "page", css: "button", textPattern: "^Send" },
+      { name: "the Read button", region: "page", css: "button", textPattern: "^Read" },
     ],
   },
   {
@@ -69,19 +72,19 @@ export const layout = async (session: Session) => {
   ] as const) {
     for (const page of PAGES) {
       const id = `${page.name}-${viewportName}`;
-      await recorder.check(`layout.${id}`, async () => {
-        const { cls, problems } = await checkLayout(browser, {
-          url: session.url(page.path),
-          viewport,
-          controls: [...header(session, viewportName), ...FOOTER, ...page.controls],
-          ready: async () => {
-            await browser.waitForText([...page.ready, session.shortBurner]);
-            await session.waitForLoaded();
-            await session.waitForSettled();
-          },
-        });
-        recorder.metrics[`cls.${id}`] = Math.round(cls * 10_000) / 10_000;
-        expectNoProblems(problems);
+      await session.check(`layout.${id}`, async () => {
+        await browser.setViewport(viewport);
+        await browser.open(session.url(page.path));
+        await browser.waitForText([...page.ready, session.shortBurner]);
+        await session.waitForLoaded();
+        await session.waitForSettled();
+        const measurement = await browser.evaluate(measure, [
+          ...header(session, viewportName),
+          ...FOOTER,
+          ...page.controls,
+        ]);
+        recorder.metrics[`cls.${id}`] = Math.round(measurement.cls * 10_000) / 10_000;
+        expectNoProblems(layoutProblems(measurement));
       });
     }
   }

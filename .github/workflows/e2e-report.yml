@@ -1,34 +1,19 @@
 name: E2E Report
 
-# Publishes what "E2E Verification" produced: screenshots go to the `ci-screenshots` branch and the
-# pull request gets one comment that is updated in place.
-#
-# This workflow has write access and is triggered by runs of untrusted pull requests, forks
-# included. It therefore only ever checks out and runs the default branch. A run's artifact is
-# data: e2e/report/ validates it and never executes anything from it. Which pull request a run
-# belongs to is taken from GitHub's description of the run, not from the artifact.
-
 on:
   workflow_run:
     workflows: ["E2E Verification"]
     types: [completed]
-  pull_request_target:
-    types: [closed]
 
 permissions: {}
 
-# One report at a time per pull request. Different pull requests publish in parallel: the publisher
-# pushes with a lease and retries, and asks on every attempt which pull requests are open, so they
-# cannot overwrite each other. Reports can still finish out of order, so the publisher also compares
-# run ids: an older run never replaces a newer baseline or a newer comment.
 concurrency:
-  group: e2e-report-${{ github.event.workflow_run.head_repository.full_name || github.repository }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.number }}
+  group: e2e-report-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   report:
     name: Publish screenshots and comment
-    if: github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -36,6 +21,7 @@ jobs:
       contents: write # push the ci-screenshots branch
       pull-requests: write # create or update the comment
     steps:
+      # Privileged and triggered by fork PRs: only ever check out and run the default branch; the artifact is data.
       - name: Checkout the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,10 +34,7 @@ jobs:
         with:
           node-version: 24
 
-      # Artifacts are unpacked outside the checkout. A run that verified nothing has none, and a
-      # download can fail, so these steps may fail. The publisher does not read that as "nothing to
-      # verify": it asks GitHub which jobs of the run ran and how each of them ended.
-      - name: Download Hardhat results
+      - name: Download Hardhat results (absent when nothing was verified)
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -60,7 +43,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      - name: Download Foundry results
+      - name: Download Foundry results (absent when nothing was verified)
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -81,30 +64,4 @@ jobs:
           RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           RUN_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
           RUN_WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
-        run: node e2e/report/main.ts report
-
-  prune:
-    name: Remove screenshots of the closed pull request
-    if: github.event_name == 'pull_request_target'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write # push the ci-screenshots branch
-      pull-requests: read # list the open pull requests
-    steps:
-      - name: Checkout the default branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: e2e
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-
-      - name: Prune
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node e2e/report/main.ts prune
+        run: node e2e/report/main.ts

@@ -33,7 +33,7 @@ yarn verify:e2e --flavor hardhat --app-dir ../my-app
 
 Ports `8545` and the app's port have to be free. The run stops everything it started when it ends, also on `Ctrl+C`: the chain, the app, and a scaffold or build that is still running. It then deletes the app it generated.
 
-Each run empties `<dir>/<flavor>/` before it writes there. To keep that from ever deleting something else, the run marks its output directory with a `.se2-e2e-output` file and refuses to start when the directory has content but no marker, when it overlaps `--app-dir`, or when it holds this repository.
+Each run empties `<dir>/<flavor>/` before it writes there. To keep that from ever deleting something else, the run marks its output directory with a `.se2-e2e-output` file and refuses to start when the directory has content but no marker.
 
 ## What you get
 
@@ -64,7 +64,7 @@ Each check has an id of the form `<group>.<name>`. A failed check never stops th
 | `layout`    | Home, Debug Contracts and Block Explorer at 1280 x 800 and 390 x 844: no horizontal overflow, Cumulative Layout Shift of at most 0.1, and the header, footer and main controls are visible, uncovered, not clipped and do not overlap. A control further down the page is scrolled to the middle of the screen first, and must not end up under the header or footer there.                           |
 | `clean`     | Per journey: no console error, no uncaught page error, no failed local HTTP or RPC response (4xx/5xx), and no Next.js error overlay on any page the journey visited. The overlay is looked at after every check and before a tab closes.                                                                                                                                                              |
 
-A console error counts unless the step that causes it lists it as expected. Today one is: searching the block explorer for an address logs `Failed to fetch transaction:` once, which Next.js also shows in its overlay on that address page. Both are excused for that search and that page only: the console is checked right before and right after the search (see `searchAddress` in `journeys/explorer.ts`).
+A console error counts unless the step that causes it lists it as expected. Today one is: searching the block explorer for an address logs `Failed to fetch transaction:` once, which Next.js also shows in its overlay on that address page. Both are excused for that search and that page only: the console is checked right before and right after the search (see `searchAddress` in `journeys/explorer.ts`). Fixing the search bar in the template removes this allowance.
 
 ## Known failures
 
@@ -84,7 +84,7 @@ A console error counts unless the step that causes it lists it as expected. Toda
 A check is a function that throws when the app misbehaves:
 
 ```ts
-await recorder.check("home.header-faucet", async () => {
+await session.check("home.header-faucet", async () => {
   await browser.click('button[aria-label="Grab funds from faucet"]');
   await session.waitForHeaderBalance("1.0000");
   expectEqual(await rpc.balance(session.burner), ETHER, "the burner wallet's balance on chain");
@@ -97,11 +97,19 @@ Assert what a user or the chain can observe: visible text, accessible names, URL
 
 Two workflows, split so that pull requests from forks get the same report without getting any access:
 
-- [`e2e.yml`](../.github/workflows/e2e.yml), **E2E Verification**, runs this suite for both flavors on every pull request and on every push to `main`. It has a read-only token and no secrets, and uploads `results.json` and the screenshots as artifacts. Its `E2E` job is the one to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app. A renamed file counts under both of its names, a Changesets release is skipped only when it changes nothing but the version, the changelog and changesets, and a change too large for GitHub to list in full is always verified.
-- [`e2e-report.yml`](../.github/workflows/e2e-report.yml), **E2E Report**, runs after it, from `main`, with write access. It validates the artifacts, stores the screenshots, and creates or updates one comment on the pull request. It never runs code from the pull request.
+- [`e2e.yml`](../.github/workflows/e2e.yml), **E2E Verification**, runs this suite for both flavors on every pull request and on every push to `main`. It has a read-only token and no secrets, and uploads `results.json` and the screenshots as artifacts. Its `E2E` job is the one to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app. A renamed file counts under both of its names, and a change too large for GitHub to list in full is always verified.
+- [`e2e-report.yml`](../.github/workflows/e2e-report.yml), **E2E Report**, runs after it, from `main`, with write access. It never checks out or runs code from the pull request: an artifact is data that `report/` validates (`results.json` parsed into a fixed shape, check ids and file names matched against strict patterns, error text shown only inside code blocks, screenshots kept only when they are regular PNG files within size limits).
 
-Whether a run passed is GitHub's to say, not the artifact's. The report asks GitHub how each `Verify` job ended. That decides the comment's headline and whether a flavor may become the baseline, and the comment says so when the uploaded results tell a different story or are missing. When both jobs were skipped because nothing needed verifying, a pull request that already has a report gets it replaced by a short notice for the new commit, and one without a report is left alone.
+Which pull request a run belongs to, and whether it ran on `main` of this repository, comes from GitHub's description of the run, never from the artifact. So does whether it passed: the report asks GitHub how each `Verify` job ended. That decides the comment's headline, forces a flavor's total to red when its job did not pass, and decides whether a flavor may become the baseline. A run whose verification jobs were all skipped reports nothing.
 
-Screenshots live on the `ci-screenshots` branch, which always holds a single commit: `main/` is the baseline from the latest passing run on `main`, `pr-<number>/` holds each open pull request's latest run, and `pr-<number>/before/` holds the baseline as it was when that run was reported. Folders of closed pull requests are removed. Runs can finish out of order, so each stored baseline and each comment records the run it came from, and an older run never replaces a newer one. [`report/screenshot-host.ts`](report/screenshot-host.ts) is the only file that knows this, so moving the screenshots elsewhere means changing that file.
+Screenshots live on the `ci-screenshots` branch, which always holds a single commit:
 
-The comment shows main next to the pull request for four views. The Before images are the pull request's own copy, so they keep showing the commit of `main` the comment names after `main` has moved on. A pull request opened before `main` has its first baseline shows `No baseline yet`.
+```
+main/manifest.json        the commit and files of each flavor's baseline
+main/<flavor>/*.png       the baseline: the last passing run on main to publish
+pr-<number>/<flavor>/     the latest run of each open pull request
+```
+
+Every publish removes the folders of pull requests that are no longer open. Publishers push with a lease and retry, asking again which pull requests are open after each lost race, so concurrent reports never drop each other's folders. [`report/screenshot-host.ts`](report/screenshot-host.ts) is the only file that knows this layout.
+
+The comment shows `main` next to the pull request for four views. The Before column links the current baseline and names its commit. A pull request opened before `main` has its first baseline shows `No baseline yet`.

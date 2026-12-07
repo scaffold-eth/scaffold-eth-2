@@ -1,12 +1,4 @@
-// Child processes for the app under test. Every child leads its own process group, so stopping
-// it also stops whatever it started (yarn -> workspace script -> hardhat node, make -> anvil).
-//
-// Every group is tracked from the moment it is spawned until nothing is left in it, whether it is
-// a long-running service or a command that runs to completion. `stopAllProcesses` and
-// `cancelAllProcesses` therefore reach a scaffold or a build that is still running, and children
-// that outlived the process that started them.
-
-import { spawn, type ChildProcess } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { closeSync, openSync, readFileSync } from "node:fs";
 import net from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -15,7 +7,6 @@ export type Service = {
   name: string;
   logFile: string;
   child: ChildProcess;
-  /** Resolves with the exit code once the process has ended. */
   exited: Promise<number | null>;
 };
 
@@ -27,7 +18,6 @@ const groups = new Set<Group>();
 const ports = new Set<number>();
 let cancelled = false;
 
-/** Ports a service of this run was started on, whether or not it came up. They have to be free again when the run ends. */
 export const attemptedPorts = (): number[] => [...ports];
 
 const signalGroup = (child: ChildProcess, signal: NodeJS.Signals | 0): boolean => {
@@ -35,16 +25,16 @@ const signalGroup = (child: ChildProcess, signal: NodeJS.Signals | 0): boolean =
   try {
     process.kill(-child.pid, signal);
     return true;
-  } catch {
-    // The group is already gone.
-    return false;
+  } catch (error) {
+    // macOS answers EPERM for a group that holds only zombies.
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
   }
 };
 
-/** Whether any process of the group is still alive: the leader, or something it started. */
 const isGroupAlive = (child: ChildProcess) => signalGroup(child, 0);
 
-/** Forgets groups that have ended since they were last looked at, so a stale group id is never signalled. */
 const forgetEndedGroups = () => {
   for (const group of groups) {
     const leaderEnded = group.child.exitCode !== null || group.child.signalCode !== null;
@@ -69,15 +59,13 @@ const spawnInGroup = (command: string, args: string[], { cwd, logFile, env }: Sp
   });
   const group: Group = { child, exited };
   groups.add(group);
-  // The leader can exit before its children do. The group stays tracked for as long as any of them
-  // lives, and is forgotten right away otherwise, before the system can give its id to someone else.
+  // The OS hands a process-group id to someone else once the group is empty.
   void exited.then(() => {
     if (!isGroupAlive(child)) groups.delete(group);
   });
   return group;
 };
 
-/** Last lines of a log file, for error messages. */
 export const tail = (logFile: string, lines = 15): string => {
   try {
     return readFileSync(logFile, "utf8").trimEnd().split("\n").slice(-lines).join("\n");
@@ -86,10 +74,6 @@ export const tail = (logFile: string, lines = 15): string => {
   }
 };
 
-/**
- * Starts a long-running process. Stop it with `stopService` or `stopAllProcesses`.
- * `port` is the port it will listen on, recorded for the check that the run released it.
- */
 export const startService = (
   name: string,
   command: string,
@@ -120,26 +104,20 @@ const stopGroup = async (group: Group, graceMs: number) => {
   groups.delete(group);
 };
 
-export const stopService = (service: Service, graceMs = 5000) => stopGroup(service, graceMs);
-
-/** Stops everything this run started and is still alive: services, commands, and their children. */
 export const stopAllProcesses = async (graceMs = 5000) => {
   forgetEndedGroups();
   await Promise.all([...groups].map(group => stopGroup(group, graceMs)));
 };
 
-/** Stops everything like `stopAllProcesses`, and refuses to start anything from now on. For Ctrl+C. */
 export const cancelAllProcesses = (graceMs = 5000) => {
   cancelled = true;
   return stopAllProcesses(graceMs);
 };
 
-/** Last resort for an abrupt exit, where nothing can be awaited. */
 export const killAllProcessesNow = () => {
   for (const group of groups) signalGroup(group.child, "SIGKILL");
 };
 
-/** Runs a command to completion. Rejects, with the end of its log, when it fails or takes too long. */
 export const runCommand = async (
   command: string,
   args: string[],
@@ -161,6 +139,23 @@ export const runCommand = async (
   if (outcome !== 0) throw new Error(`\`${label}\` exited with ${outcome}\n${tail(options.logFile)}`);
 };
 
+export type ExecOutput = { error: Error | null; stdout: string; stderr: string };
+
+export const exec = (
+  command: string,
+  args: string[],
+  { env, cwd, stdin }: { env?: NodeJS.ProcessEnv; cwd?: string; stdin?: string } = {},
+): Promise<ExecOutput> =>
+  new Promise((resolve, reject) => {
+    const child = execFile(command, args, { env, cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
+      resolve({ error, stdout, stderr }),
+    );
+    child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EPIPE") reject(error);
+    });
+    child.stdin?.end(stdin);
+  });
+
 export const isPortOpen = (port: number, host = "127.0.0.1"): Promise<boolean> =>
   new Promise(resolve => {
     const socket = net.connect({ port, host });
@@ -174,7 +169,6 @@ export const isPortOpen = (port: number, host = "127.0.0.1"): Promise<boolean> =
     socket.once("error", () => done(false));
   });
 
-/** Polls `ready` until it holds. Fails early when the service that should make it hold has exited. */
 export const waitUntilReady = async (
   what: string,
   ready: () => Promise<boolean>,

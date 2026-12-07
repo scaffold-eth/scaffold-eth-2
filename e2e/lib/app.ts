@@ -1,7 +1,4 @@
-// The app under test: generate it with the CLI from this checkout, then run it the way its README
-// tells a developer to (`yarn chain`, `yarn deploy`, `yarn start`), plus the production build.
-
-import { readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isPortOpen, runCommand, type Service, startService, waitUntilReady } from "./processes.ts";
 import type { Flavor } from "./results.ts";
@@ -12,29 +9,47 @@ export const CHAIN_PORT = 8545;
 
 const MINUTE = 60_000;
 
-// What the scaffold command needs to work on a machine that is not a developer's, such as a CI runner.
 const SCAFFOLD_ENV = {
-  // The CLI refuses to start without `git config user.name` and `user.email`, and the generated app
-  // makes its first commit while it is created. These set both for this one process, so nothing is
-  // written to the machine's git config.
-  GIT_AUTHOR_NAME: "SE-2 E2E",
-  GIT_AUTHOR_EMAIL: "e2e@example.com",
-  GIT_COMMITTER_NAME: "SE-2 E2E",
-  GIT_COMMITTER_EMAIL: "e2e@example.com",
+  // The CLI and git need an identity. Set per process, so the machine's git config is untouched.
   GIT_CONFIG_COUNT: "2",
   GIT_CONFIG_KEY_0: "user.name",
   GIT_CONFIG_VALUE_0: "SE-2 E2E",
   GIT_CONFIG_KEY_1: "user.email",
   GIT_CONFIG_VALUE_1: "e2e@example.com",
-  // The generated app starts with an empty lockfile that its first install has to fill. Under CI
-  // Yarn treats lockfiles as immutable, which would fail that install.
+  // Yarn makes installs immutable under CI, but the generated app's lockfile starts empty.
   YARN_ENABLE_IMMUTABLE_INSTALLS: "false",
+};
+
+export const OUTPUT_MARKER = ".se2-e2e-output";
+
+export const prepareOutputDir = (outDir: string): string => {
+  let stat;
+  try {
+    stat = lstatSync(outDir);
+  } catch {
+    stat = undefined;
+  }
+  if (stat) {
+    if (!stat.isDirectory()) {
+      throw new Error(`${outDir} is not a directory. Pass another --out, or delete it yourself.`);
+    }
+    if (readdirSync(outDir).length > 0 && !existsSync(path.join(outDir, OUTPUT_MARKER))) {
+      throw new Error(
+        `${outDir} is not empty and has no ${OUTPUT_MARKER} file, so it was not created by this tool. ` +
+          "It is emptied before a run, so pass another --out, or delete it yourself.",
+      );
+    }
+    rmSync(outDir, { recursive: true, force: true });
+  }
+  const logDir = path.join(outDir, "logs");
+  mkdirSync(logDir, { recursive: true });
+  writeFileSync(path.join(outDir, OUTPUT_MARKER), "Output of `yarn verify:e2e`. Emptied at the start of every run.\n");
+  return logDir;
 };
 
 export const buildCli = (logDir: string) =>
   runCommand("yarn", ["build"], { cwd: REPO_ROOT, logFile: path.join(logDir, "cli-build.log"), timeoutMs: 5 * MINUTE });
 
-/** Generates a new app in `workDir` with the CLI and returns its directory. */
 export const scaffold = async (flavor: Flavor, workDir: string, logDir: string): Promise<string> => {
   const name = `se2-${flavor}`;
   await runCommand("node", [path.join(REPO_ROOT, "bin/create-dapp-se2.js"), name, "--solidity-framework", flavor], {
@@ -65,7 +80,6 @@ export const startChain = async (appDir: string, rpc: Rpc, logDir: string): Prom
 export const deploy = (appDir: string, logDir: string) =>
   runCommand("yarn", ["deploy"], { cwd: appDir, logFile: path.join(logDir, "deploy.log"), timeoutMs: 5 * MINUTE });
 
-/** The address `yarn deploy` wrote for `contractName` on the local chain into the frontend. */
 export const deployedAddress = (appDir: string, contractName: string): string => {
   const file = path.join(appDir, "packages/nextjs/contracts/deployedContracts.ts");
   const source = readFileSync(file, "utf8");

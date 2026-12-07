@@ -34,28 +34,20 @@ test("check ids must belong to a known group and carry no markup", () => {
   }
 });
 
-test("anything beyond the declared shape is rejected", () => {
-  assert.throws(() => parseResults({ ...results("hardhat"), pullRequest: 1 }), /unexpected key/);
-  assert.throws(
-    () => parseResults(withCheck({ id: "home.render", status: "pass", durationMs: 1, title: "x" })),
-    /unexpected key/,
-  );
+test("keys beyond the declared shape are dropped", () => {
+  const run = results("hardhat", { checks: [{ id: "home.render", status: "pass", durationMs: 1 }] });
+  const padded = { ...run, pullRequest: 1, checks: [{ ...run.checks[0], title: "<b>x</b>" }] };
+  assert.deepEqual(parseResults(padded), run);
+});
+
+test("values of the wrong kind are rejected", () => {
   assert.throws(() => parseResults(withCheck({ id: "home.render", status: "passed", durationMs: 1 })), /status/);
   assert.throws(() => parseResults(withCheck({ id: "home.render", status: "pass", durationMs: "1" })), /duration/);
-  assert.throws(
-    () => parseResults(withCheck({ id: "home.render", status: "fail", durationMs: 1, error: "x".repeat(2001) })),
-    /error/,
-  );
+  assert.throws(() => parseResults(withCheck({ id: "home.render", status: "fail", durationMs: 1, error: 1 })), /error/);
   assert.throws(() => parseResults({ ...results("hardhat"), metrics: { "cls.home": "0.1" } }), /metric/);
+  assert.throws(() => parseResults({ ...results("hardhat"), metrics: { "cls.home": Infinity } }), /metric/);
   assert.throws(() => parseResults({ ...results("hardhat"), metrics: { "<b>": 1 } }), /metric/);
   assert.throws(() => parseResults({ ...results("hardhat"), schema: 2 }), /schema/);
   assert.throws(() => parseResults(null), /not an object/);
   assert.throws(() => parseResults([results("hardhat")]), /not an object/);
-});
-
-test("oversized lists are rejected", () => {
-  const checks = Array.from({ length: 201 }, (_, index) => ({ id: `home.c${index}`, status: "pass", durationMs: 1 }));
-  assert.throws(() => parseResults({ ...results("hardhat"), checks }), /checks/);
-  const screenshots = Array.from({ length: 81 }, (_, index) => `shot-${index}.png`);
-  assert.throws(() => parseResults({ ...results("hardhat"), screenshots }), /screenshots/);
 });

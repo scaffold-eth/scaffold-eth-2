@@ -3,7 +3,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { readArtifact } from "../report/artifact.ts";
-import { PNG, pngHeader, results, tempDir, writeArtifact } from "./fixtures.ts";
+import { PNG, results, tempDir, writeArtifact } from "./fixtures.ts";
 
 test("a well-formed artifact is read with all its screenshots", () => {
   const dir = writeArtifact(tempDir(), results("hardhat"));
@@ -63,31 +63,10 @@ test("only real PNG files are kept as screenshots", () => {
   assert.deepEqual(readArtifact(dir, "hardhat")?.results.screenshots, ["home-after-faucet.png"]);
 });
 
-test("a file that only starts like a PNG, or declares an absurd size, is not a screenshot", () => {
-  const signature = PNG.subarray(0, 8);
-  const candidates: Record<string, Buffer> = {
-    "signature-only.png": Buffer.concat([signature, Buffer.alloc(40)]),
-    "no-ihdr.png": Buffer.concat([signature, Buffer.from([0, 0, 0, 13]), Buffer.from("IDAT"), Buffer.alloc(20)]),
-    "zero-wide.png": pngHeader(0, 800),
-    "zero-high.png": pngHeader(1280, 0),
-    "too-wide.png": pngHeader(8193, 800),
-    "too-high.png": pngHeader(1280, 4_000_000_000),
-    "truncated.png": pngHeader(1280, 800).subarray(0, 20),
-    "largest.png": pngHeader(8192, 8192),
-    "smallest.png": pngHeader(1, 1),
-  };
-  const run = results("hardhat", { screenshots: Object.keys(candidates) });
-  const dir = writeArtifact(tempDir(), { ...run, screenshots: [] }, candidates);
-  writeFileSync(path.join(dir, "results.json"), JSON.stringify(run));
-
-  assert.deepEqual(readArtifact(dir, "hardhat")?.results.screenshots, ["largest.png", "smallest.png"]);
-});
-
-test("screenshots beyond 25 MB in total for one flavor are left out", () => {
-  // Eight files of 3.5 MB each: the first seven are 24.5 MB, the eighth would pass 25 MB.
+test("screenshots beyond the total size for one flavor are left out, smaller ones that still fit are kept", () => {
   const files = Array.from({ length: 8 }, (_, index) => `shot-${index}.png`);
-  const big = Buffer.concat([PNG, Buffer.alloc(3.5 * 1024 * 1024 - PNG.length)]);
-  const run = results("hardhat", { screenshots: [...files, "small.png"] });
+  const big = Buffer.concat([PNG, Buffer.alloc(3_500_000 - PNG.length)]);
+  const run = results("hardhat", { screenshots: [...files, files[0], "small.png"] });
   const dir = writeArtifact(
     tempDir(),
     { ...run, screenshots: [] },
@@ -98,6 +77,5 @@ test("screenshots beyond 25 MB in total for one flavor are left out", () => {
   );
   writeFileSync(path.join(dir, "results.json"), JSON.stringify(run));
 
-  // A file that still fits after a larger one was left out is kept.
   assert.deepEqual(readArtifact(dir, "hardhat")?.results.screenshots, [...files.slice(0, 7), "small.png"]);
 });

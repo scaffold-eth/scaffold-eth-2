@@ -19,11 +19,10 @@ const control = (name: string, overrides: Partial<Control> = {}): Control => ({
   scroll: { x: 0, y: 0 },
   coveredBy: null,
   clippedBy: null,
-  under: [],
+  underPinned: [],
   ...overrides,
 });
 
-/** The problems of a measurement, as the sentences a report shows. */
 const problems = (overrides: Partial<Measurement> = {}) =>
   layoutProblems(measurement(overrides)).map(problem => problem.message);
 
@@ -82,10 +81,8 @@ test("a pinned control must be on screen as the page loads", () => {
 });
 
 test("a page control below the fold passes once scrolling brings it on screen, and fails when it cannot", () => {
-  // Measured after it was scrolled to the middle of the screen: 1500px down the page, now on screen.
   const reached = control("the card link", { region: "page", box: box(10, 406), scroll: { x: 0, y: 1094 } });
   assert.deepEqual(problems({ controls: [reached] }), []);
-  // Still off screen after scrolling, such as inside a container that does not scroll.
   const unreachable = control("the card link", { region: "page", box: box(10, 900), scroll: { x: 0, y: 600 } });
   assert.deepEqual(problems({ controls: [unreachable] }), [
     "the card link is cut off vertically (900px to 932px of 844px)",
@@ -103,7 +100,7 @@ test("a covered control fails, whether it is pinned or a primary control of the 
 });
 
 test("a page control that ends up under the header or the footer fails", () => {
-  const read = control("the Read button", { region: "page", box: box(10, 780), under: ["the Faucet button"] });
+  const read = control("the Read button", { region: "page", box: box(10, 780), underPinned: ["the Faucet button"] });
   assert.deepEqual(problems({ controls: [read] }), ["the Read button is under the Faucet button"]);
 });
 
@@ -124,8 +121,6 @@ test("controls of the same region must not overlap, touching edges are fine", ()
 });
 
 test("page controls are compared by their place on the page, not by where each was scrolled to", () => {
-  // Both were scrolled to the middle of the screen, so their viewport boxes coincide. On the page
-  // one is 600px below the other.
   const apart = [
     control("the Send button", { region: "page", box: box(10, 406), scroll: { x: 0, y: 200 } }),
     control("the Read button", { region: "page", box: box(10, 406), scroll: { x: 0, y: 800 } }),

@@ -1,9 +1,4 @@
-// End-to-end verification of a generated Scaffold-ETH 2 app. See README.md in this directory.
-//
-//   yarn verify:e2e --flavor hardhat
-//   yarn verify:e2e --flavor foundry --app-dir ../my-existing-app
-
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -12,7 +7,7 @@ import { explorer } from "./journeys/explorer.ts";
 import { home } from "./journeys/home.ts";
 import { layout } from "./journeys/layout.ts";
 import { mobile } from "./journeys/mobile.ts";
-import { journey, Session } from "./journeys/session.ts";
+import { Session } from "./journeys/session.ts";
 import { theme } from "./journeys/theme.ts";
 import { wallet } from "./journeys/wallet.ts";
 import {
@@ -21,14 +16,13 @@ import {
   CHAIN_PORT,
   deploy,
   deployedAddress,
-  REPO_ROOT,
+  prepareOutputDir,
   scaffold,
   startApp,
   startChain,
 } from "./lib/app.ts";
 import { Browser, DESKTOP } from "./lib/browser.ts";
 import { expect, Recorder } from "./lib/checks.ts";
-import { prepareOutputDir } from "./lib/output.ts";
 import {
   attemptedPorts,
   cancelAllProcesses,
@@ -85,35 +79,30 @@ const options = (() => {
 
 const { flavor, port } = options;
 const outDir = path.join(options.outRoot, flavor);
-const logDir = path.join(outDir, "logs");
+let logDir: string;
 try {
-  prepareOutputDir({ outDir, appDir: options.appDir, repoRoot: REPO_ROOT });
+  logDir = prepareOutputDir(outDir);
 } catch (error) {
   console.error((error as Error).message);
   process.exit(2);
 }
-mkdirSync(logDir, { recursive: true });
 
 const recorder = new Recorder(flavor);
 const rpc = new Rpc(`http://127.0.0.1:${CHAIN_PORT}`);
 const browser = new Browser(`se2-e2e-${flavor}-${process.pid}`, path.join(logDir, "browser.log"));
 
-/** The temporary directory the app was generated in, when this run generated one. */
 let generatedIn: string | undefined;
 
 const removeGeneratedApp = () => {
   if (generatedIn !== undefined && !options.keepApp) rmSync(generatedIn, { recursive: true, force: true });
 };
 
-/** Set by Ctrl+C. From then on the signal handler ends the run, and the run reports nothing. */
-let interrupted = false;
+let interruptedExit: Promise<unknown> | undefined;
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    interrupted = true;
     console.error(`\n${signal} received, stopping everything this run started.`);
-    // Nothing new starts from here on, so the app's directory can go once its processes have.
-    void Promise.all([browser.close(), cancelAllProcesses()])
+    interruptedExit = Promise.all([browser.close(), cancelAllProcesses()])
       .then(removeGeneratedApp)
       .finally(() => process.exit(130));
   });
@@ -146,19 +135,13 @@ const runJourneys = async (appDir: string) => {
     await browser.setColorScheme("light");
   });
   if (!browserUp) return skipJourneys("the browser did not start");
-  recorder.failureScreenshot = file => browser.screenshot(path.join(outDir, file));
-
-  for (const [name, run] of JOURNEYS) {
-    await journey(session, name, () => run(session));
-  }
-  recorder.failureScreenshot = undefined;
+  for (const [name, run] of JOURNEYS) await session.journey(name, () => run(session));
 };
 
 const skipJourneys = (reason: string) => {
   for (const [name] of JOURNEYS) recorder.skip(`${name}.journey`, reason);
 };
 
-/** The app's lifecycle, then the journeys. Each step runs only when the steps it needs have passed. */
 const verify = async () => {
   console.log("lifecycle");
   let appDir = options.appDir;
@@ -187,7 +170,7 @@ const verify = async () => {
     }));
   if (!deployed) return skipJourneys("the contract was not deployed");
 
-  // The production build writes to its own directory, so it runs while the journeys use the dev server.
+  // Next.js dev writes to .next/dev, so the production build can run alongside it.
   const building = options.skipBuild ? undefined : recorder.check("lifecycle.next-build", () => buildApp(app, logDir));
 
   const started = await recorder.check("lifecycle.start", async () => {
@@ -198,7 +181,6 @@ const verify = async () => {
   await building;
 };
 
-/** Every flavor's results under the output directory, so the preview shows both when both were run. */
 const allResults = (): Partial<Record<Flavor, Results>> =>
   Object.fromEntries(
     FLAVORS.flatMap(name => {
@@ -214,19 +196,14 @@ const allResults = (): Partial<Record<Flavor, Results>> =>
 try {
   await verify();
 } catch (error) {
-  // Checks catch their own failures, so this is a fault of the run itself. It still has to end in a
-  // results.json that says so.
   await recorder.fail("lifecycle.unexpected-error", error);
 } finally {
   await browser.close();
   await stopAllProcesses();
 }
 
-// An interrupted run has no result: what it was doing was stopped, not found broken. The signal
-// handler is cleaning up and exits the process when it is done.
-if (interrupted) await new Promise(() => undefined);
+if (interruptedExit) await interruptedExit;
 
-// Every port a service was started on has to be free again, also when that service never came up.
 await recorder.check("lifecycle.teardown", async () => {
   for (const usedPort of attemptedPorts()) {
     await waitUntilReady(`port ${usedPort} was released`, async () => !(await isPortOpen(usedPort)), {

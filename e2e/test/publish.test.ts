@@ -1,14 +1,11 @@
-// The report pipeline end to end: real artifact directories, a real git repository standing in for
-// the screenshot branch, and a stand-in for the GitHub API that records what it is asked to do.
-
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { MARKER } from "../report/comment.ts";
 import { GitHub } from "../report/github.ts";
-import { type Context, pruneClosed, publishReport, type Run, VERIFY_WORKFLOW } from "../report/publish.ts";
+import { type Context, publishReport, type Run, VERIFY_JOB, VERIFY_WORKFLOW } from "../report/publish.ts";
 import { failedCheck, PNG, results, tempDir, writeArtifact } from "./fixtures.ts";
 
 const REPOSITORY = "scaffold-eth/scaffold-eth-2";
@@ -17,14 +14,12 @@ const MAIN_SHA = "2".repeat(40);
 
 type PullRequest = { number: number; sha: string; repo: string; branch: string; base?: string };
 
-/** How GitHub says the jobs of the run ended. The default is a run that verified both flavors and passed. */
 const PASSED: Record<string, string> = {
   "Detect changes": "success",
   "Verify (hardhat)": "success",
   "Verify (foundry)": "success",
   E2E: "success",
 };
-/** A change that affects no generated app: the verification jobs never start, and the run passes. */
 const SKIPPED = { ...PASSED, "Verify (hardhat)": "skipped", "Verify (foundry)": "skipped" };
 
 const world = (pullRequests: PullRequest[] = []) => {
@@ -35,8 +30,7 @@ const world = (pullRequests: PullRequest[] = []) => {
   }
 
   const comments: { pullRequest: number; id: number; body: string }[] = [];
-  /** What the stand-in answers for the jobs of any run. Tests replace `github.jobs` to change it. */
-  const github = { jobs: PASSED, jobsAttempt: 1, requests: [] as string[] };
+  const github = { jobs: PASSED, requests: [] as string[] };
   const pullJson = (pull: PullRequest) => ({
     number: pull.number,
     state: "open",
@@ -62,11 +56,7 @@ const world = (pullRequests: PullRequest[] = []) => {
       return Promise.resolve(Response.json(pull ? pullJson(pull) : { state: "closed", head: { sha: "", repo: null } }));
     }
     if (method === "GET" && /^\/actions\/runs\/\d+\/jobs$/.test(route)) {
-      const jobs = Object.entries(github.jobs).map(([name, conclusion]) => ({
-        name,
-        conclusion,
-        run_attempt: github.jobsAttempt,
-      }));
+      const jobs = Object.entries(github.jobs).map(([name, conclusion]) => ({ name, conclusion }));
       return Promise.resolve(Response.json({ total_count: jobs.length, jobs: firstPage(jobs) }));
     }
     const issue = /^\/issues\/(\d+)\/comments$/.exec(route);
@@ -146,41 +136,30 @@ test("a push to main stores the baseline and comments nowhere", async () => {
   assert.deepEqual(comments, []);
 });
 
-test("a flavor that failed on main does not replace its baseline", async () => {
-  const { context, artifactsDir, stored, github } = world();
+test("a flavor that failed on main keeps its last good baseline", async () => {
+  const { context, artifactsDir, github, show } = world();
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
+  writeArtifact(artifactsDir, results("foundry", { screenshots: SHOTS }));
+  await publishReport(pushToMain(), context);
+
+  const next = "3".repeat(40);
   writeArtifact(artifactsDir, results("foundry", { screenshots: SHOTS, checks: [failedCheck()] }));
   github.jobs = { ...PASSED, "Verify (foundry)": "failure", E2E: "failure" };
+  const done = await publishReport(pushToMain({ id: 41, sha: next, conclusion: "failure" }), context);
 
-  assert.match(await publishReport(pushToMain({ conclusion: "failure" }), context), /Baseline updated for: hardhat\./);
-  assert.ok(stored().every(file => !file.startsWith("main/foundry/")));
+  assert.match(done, /Baseline updated for: hardhat\./);
+  const manifest = JSON.parse(show("main/manifest.json")) as Record<string, { sha: string }>;
+  assert.deepEqual([manifest.hardhat.sha, manifest.foundry.sha], [next, MAIN_SHA]);
 });
 
 test("a flavor becomes the baseline only when GitHub says its job passed and its results list checks", async () => {
   const { context, artifactsDir, stored, github } = world();
-  // Hardhat's results look green, but its job failed, for instance after the checks had been written.
-  // Foundry's job passed, but its results list no check at all, which `every` would call a pass.
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
   writeArtifact(artifactsDir, results("foundry", { screenshots: SHOTS, checks: [] }));
   github.jobs = { ...PASSED, "Verify (hardhat)": "failure", E2E: "failure" };
 
   assert.match(await publishReport(pushToMain({ conclusion: "failure" }), context), /Baseline updated for: nothing\./);
   assert.deepEqual(stored(), []);
-});
-
-test("a rerun of an earlier commit on main does not roll the baseline back", async () => {
-  const { context, artifactsDir, stored, show } = world();
-  const [older, newer] = ["a".repeat(40), "b".repeat(40)];
-  writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
-  await publishReport(pushToMain({ id: 50, sha: older }), context);
-  await publishReport(pushToMain({ id: 60, sha: newer }), context);
-  const baseline = stored();
-
-  // The run of the older commit is started again: same run, same commit, a second attempt.
-  const again = await publishReport(pushToMain({ id: 50, attempt: 2, sha: older }), context);
-  assert.match(again, /Baseline updated for: nothing\./);
-  assert.deepEqual(stored(), baseline);
-  assert.equal((JSON.parse(show("main/manifest.json")) as { hardhat: { sha: string } }).hardhat.sha, newer);
 });
 
 test("a pull request from a fork gets its screenshots stored and one comment with before and after", async () => {
@@ -198,36 +177,10 @@ test("a pull request from a fork gets its screenshots stored and one comment wit
   assert.equal(pullRequest, 7);
   assert.ok(body.startsWith(MARKER));
   assert.ok(body.includes("### ✅ E2E verification passed"));
-  // Before is the pull request's own copy of the baseline, labelled with the commit of `main` it shows.
-  assert.ok(
-    body.includes(`${RAW}/pr-7/before/hardhat/home-after-faucet.png?v=${MAIN_SHA.slice(0, 12)}-42-1`),
-    "before",
-  );
+  assert.ok(body.includes(`Before (\`main\` @ \`${MAIN_SHA.slice(0, 7)}\`)`));
+  assert.ok(body.includes(`${RAW}/main/hardhat/home-after-faucet.png?v=${MAIN_SHA.slice(0, 12)}`), "before");
   assert.ok(body.includes(`${RAW}/pr-7/hardhat/home-after-faucet.png?v=${SHA.slice(0, 12)}-42-1`), "after");
-  assert.ok(!body.includes(`${RAW}/main/`), "no image of the comment points at the moving baseline");
   assert.ok(body.includes(`https://github.com/${REPOSITORY}/actions/runs/42`));
-});
-
-test("the before images of a report keep showing the baseline it names after main has moved on", async () => {
-  const { context, artifactsDir, comments, show } = world([FORK_PR]);
-  const [baselineA, baselineB] = ["a".repeat(40), "b".repeat(40)];
-  const hardhat = (content: string) => {
-    const dir = writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
-    for (const file of SHOTS) writeFileSync(path.join(dir, file), Buffer.concat([PNG, Buffer.from(content)]));
-  };
-  hardhat("main at A");
-  await publishReport(pushToMain({ id: 50, sha: baselineA }), context);
-  hardhat("pull request");
-  await publishReport(run({ id: 55 }), context);
-  hardhat("main at B");
-  await publishReport(pushToMain({ id: 60, sha: baselineB }), context);
-
-  const [{ body }] = comments;
-  assert.ok(body.includes(`Before (\`main\` @ \`${baselineA.slice(0, 7)}\`)`));
-  const before = "pr-7/before/hardhat/home-after-faucet.png";
-  assert.ok(body.includes(`${RAW}/${before}?v=${baselineA.slice(0, 12)}-55-1`));
-  assert.ok(show(before).endsWith("main at A"), "the image behind the URL is still the baseline the label names");
-  assert.ok(show("main/hardhat/home-after-faucet.png").endsWith("main at B"));
 });
 
 test("the next push to the pull request updates the same comment", async () => {
@@ -256,26 +209,7 @@ test("a rerun of the same commit gets new image URLs", async () => {
   assert.ok(!comments[0].body.includes("-42-1"));
 });
 
-test("an older run, or an older attempt, never replaces the report of a newer one", async () => {
-  const { context, artifactsDir, comments, show } = world([FORK_PR]);
-  const hardhat = (content: string) => {
-    const dir = writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
-    for (const file of SHOTS) writeFileSync(path.join(dir, file), Buffer.concat([PNG, Buffer.from(content)]));
-  };
-  hardhat("run 43");
-  await publishReport(run({ id: 43, attempt: 2 }), context);
-  const newest = comments[0].body;
-
-  // Two runs of the same head, such as after the base branch changed, can finish out of order.
-  hardhat("stale");
-  for (const stale of [run({ id: 42 }), run({ id: 43, attempt: 1 })]) {
-    assert.match(await publishReport(stale, context), /already has the report of a newer run/);
-  }
-  assert.equal(comments[0].body, newest);
-  assert.ok(show("pr-7/hardhat/home-after-faucet.png").endsWith("run 43"), "its screenshots were not replaced either");
-});
-
-test("a failed run is reported with its failure, and a crashed flavor is called out", async () => {
+test("a failed run is reported with its failure, and a crashed flavor is shown as failed", async () => {
   const { context, artifactsDir, comments, github } = world([FORK_PR]);
   const failing = results("hardhat", { screenshots: ["fail-home-footer-faucet.png"], checks: [failedCheck()] });
   writeArtifact(artifactsDir, failing);
@@ -287,7 +221,6 @@ test("a failed run is reported with its failure, and a crashed flavor is called 
   assert.ok(body.includes("**Hardhat · `home.footer-faucet`**"));
   assert.ok(body.includes("pr-7/hardhat/fail-home-footer-faucet.png"));
   assert.equal(totals(body), "| **All checks** | ❌ 0/1 · 1m 01s | ❌ job failed · no results |");
-  assert.ok(body.includes("> ⚠️ **Foundry**: the job failed, and it left no results to show."));
 });
 
 test("a failed run without any results still updates the comment, so it never shows a stale pass", async () => {
@@ -302,7 +235,6 @@ test("a failed run without any results still updates the comment, so it never sh
 
 test("the comment says failed when the job failed, whatever its results claim", async () => {
   const { context, artifactsDir, comments, github } = world([FORK_PR]);
-  // Every check passed and was written to results.json. Then the job failed in a later step.
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
   writeArtifact(artifactsDir, results("foundry", { screenshots: SHOTS }));
   github.jobs = { ...PASSED, "Verify (hardhat)": "failure", E2E: "failure" };
@@ -312,10 +244,6 @@ test("the comment says failed when the job failed, whatever its results claim", 
   assert.ok(body.includes("### ❌ E2E verification failed"));
   assert.ok(!body.includes("E2E verification passed"));
   assert.equal(totals(body), "| **All checks** | ❌ job failed · results list 3/3 | ✅ 3/3 · 1m 01s |");
-  assert.ok(
-    body.includes("> ⚠️ **Hardhat**: the job failed, but the results it uploaded list no failed check."),
-    "the disagreement is spelled out",
-  );
 });
 
 test("a run that verified both flavors but whose results could not be downloaded is not taken for a skip", async () => {
@@ -324,68 +252,45 @@ test("a run that verified both flavors but whose results could not be downloaded
   await publishReport(run({ id: 41 }), context);
   assert.ok(stored().includes("pr-7/hardhat/home-after-faucet.png"));
 
-  // The next run passes, and both artifact downloads fail: the directory holds nothing.
   rmSync(path.join(artifactsDir, "e2e-hardhat"), { recursive: true });
   assert.equal(await publishReport(run(), context), "Reported on pull request #7.");
   const [{ body }] = comments;
   assert.ok(body.includes("actions/runs/42"), "the report is the one of the current run");
   assert.ok(!body.includes("home.footer-faucet"), "the failure of the earlier run is gone");
   assert.equal(totals(body), "| **All checks** | ⚠️ no results | ⚠️ no results |");
-  assert.ok(body.includes("> ⚠️ **Hardhat**: the job passed, but its results could not be read"));
 });
 
-test("a run that skipped verification leaves a pull request without a report untouched", async () => {
-  const { context, comments, stored, github } = world([FORK_PR]);
-  github.jobs = SKIPPED;
-  assert.match(await publishReport(run(), context), /verified nothing, and pull request #7 has no report to update/);
-  assert.deepEqual([comments, stored()], [[], []]);
-});
-
-test("a run that skipped verification replaces an earlier report with a notice for the current commit", async () => {
-  const docsOnly = "4".repeat(40);
+test("a run that skipped verification leaves the comment and the screenshots as they are", async () => {
   const pulls = [{ ...FORK_PR }];
   const { context, artifactsDir, comments, stored, github } = world(pulls);
-  writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
-  await publishReport(pushToMain(), context);
-  writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS, checks: [failedCheck()] }));
-  github.jobs = { ...PASSED, "Verify (hardhat)": "failure", E2E: "failure" };
-  await publishReport(run({ conclusion: "failure" }), context);
-  assert.ok(comments[0].body.includes("### ❌ E2E verification failed"));
-  assert.ok(stored().some(file => file.startsWith("pr-7/")));
-
-  // The next push reverts the app change and only touches docs. Stale artifacts are still on disk.
-  pulls[0].sha = docsOnly;
   github.jobs = SKIPPED;
-  const done = await publishReport(run({ id: 43, sha: docsOnly }), context);
-  assert.match(done, /Marked the report on pull request #7 as skipped/);
+  assert.match(await publishReport(run(), context), /verified nothing/);
+  assert.deepEqual([comments, stored()], [[], []]);
 
-  assert.equal(comments.length, 1);
-  const [{ body }] = comments;
-  assert.ok(body.startsWith(MARKER));
-  assert.ok(body.includes("### ⏭️ E2E verification skipped"));
-  assert.ok(body.includes(`\`${docsOnly.slice(0, 7)}\``) && body.includes("actions/runs/43"));
-  assert.ok(!body.includes("failed") && !body.includes("<img"), "nothing of the earlier report is left");
-  assert.ok(
-    stored().every(file => file.startsWith("main/")),
-    "the earlier screenshots are pruned",
-  );
+  github.jobs = PASSED;
+  writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
+  await publishReport(run(), context);
+  const [report, files] = [comments[0].body, stored()];
+
+  pulls[0].sha = "4".repeat(40);
+  github.jobs = SKIPPED;
+  assert.match(await publishReport(run({ id: 43, sha: pulls[0].sha }), context), /verified nothing/);
+  assert.deepEqual([comments.length, comments[0].body, stored()], [1, report, files]);
 });
 
 test("a skipped matrix is recognized under the name GitHub gives a job whose matrix never expanded", async () => {
   const { context, artifactsDir, stored, github } = world();
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
   github.jobs = { "Detect changes": "success", "Verify (${{ matrix.flavor }})": "skipped", E2E: "success" };
-  assert.match(await publishReport(pushToMain(), context), /verified nothing\. The baseline is unchanged/);
+  assert.match(await publishReport(pushToMain(), context), /verified nothing/);
   assert.deepEqual(stored(), []);
 });
 
-test("a run that was cancelled, was started by hand, or has a newer attempt changes nothing", async () => {
-  const { context, artifactsDir, comments, stored, github } = world([FORK_PR]);
+test("a run that was cancelled or was started by hand changes nothing", async () => {
+  const { context, artifactsDir, comments, stored } = world([FORK_PR]);
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
   assert.match(await publishReport(run({ conclusion: "cancelled" }), context), /Nothing to report/);
   assert.match(await publishReport(run({ event: "workflow_dispatch" }), context), /not reported/);
-  github.jobsAttempt = 2;
-  assert.match(await publishReport(run(), context), /newer attempt of this run has started/);
   assert.deepEqual([comments, stored()], [[], []]);
 });
 
@@ -406,7 +311,6 @@ test("only the verification workflow's push to main in this repository can set t
 test("a pull request run of another workflow file is ignored before anything of it is read", async () => {
   const { context, artifactsDir, comments, stored, github } = world([FORK_PR]);
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
-  // A second workflow with the display name "E2E Verification" also triggers the report workflow.
   const impostor = run({ workflow: ".github/workflows/also-called-e2e-verification.yml" });
 
   assert.equal(await publishReport(impostor, context), "Not a run of the verification workflow. Nothing to report.");
@@ -416,10 +320,9 @@ test("a pull request run of another workflow file is ignored before anything of 
 
 test("a pull request that got a newer commit while its report was being published gets no comment", async () => {
   const pulls = [{ ...FORK_PR }];
-  const { context, artifactsDir, comments, stored } = world(pulls);
+  const { context, artifactsDir, comments } = world(pulls);
   writeArtifact(artifactsDir, results("hardhat", { screenshots: SHOTS }));
   const github = context.github;
-  // The pull request is found at the run's commit. A push arrives before the publisher writes.
   const find = github.findPullRequest.bind(github);
   github.findPullRequest = async (...args) => {
     const found = await find(...args);
@@ -428,7 +331,7 @@ test("a pull request that got a newer commit while its report was being publishe
   };
 
   assert.match(await publishReport(run(), context), /closed or got newer commits meanwhile/);
-  assert.deepEqual([comments, stored()], [[], []]);
+  assert.deepEqual(comments, []);
 });
 
 test("a run whose commit is not the head of an open pull request is dropped", async () => {
@@ -450,8 +353,6 @@ test("a hostile artifact cannot reach the baseline, another pull request, or fil
   await publishReport(pushToMain(), context);
   const baseline = stored();
 
-  // The fork's run uploads a results.json with an error full of markup, a script dressed as a
-  // screenshot, a symlink, and files it hopes will land elsewhere on the branch.
   const hostile = results("hardhat", {
     screenshots: ["home-after-faucet.png", "payload.png", "linked.png"],
     checks: [
@@ -476,9 +377,7 @@ test("a hostile artifact cannot reach the baseline, another pull request, or fil
   github.jobs = { ...PASSED, "Verify (hardhat)": "failure", E2E: "failure" };
   assert.equal(await publishReport(run({ conclusion: "failure" }), context), "Reported on pull request #7.");
 
-  // Its folder gets the one real screenshot, next to the copy of the baseline's core views.
-  const ownFolder = [...SHOTS.map(file => `pr-7/before/hardhat/${file}`), "pr-7/hardhat/home-after-faucet.png"];
-  assert.deepEqual(stored(), [...baseline, ...ownFolder].sort());
+  assert.deepEqual(stored(), [...baseline, "pr-7/hardhat/home-after-faucet.png"].sort());
   assert.deepEqual(
     comments.map(comment => comment.pullRequest),
     [7],
@@ -504,7 +403,7 @@ test("an artifact that claims to be the other flavor, or is not valid, is ignore
   );
 });
 
-test("closing a pull request removes its screenshots and keeps the others", async () => {
+test("the next publish removes the screenshots of a closed pull request and keeps the others", async () => {
   const other: PullRequest = { number: 8, sha: "b".repeat(40), repo: REPOSITORY, branch: "feature" };
   const pulls = [FORK_PR, other];
   const { context, artifactsDir, stored } = world(pulls);
@@ -514,9 +413,16 @@ test("closing a pull request removes its screenshots and keeps the others", asyn
   assert.ok(stored().some(file => file.startsWith("pr-7/")) && stored().some(file => file.startsWith("pr-8/")));
 
   pulls.splice(0, 1);
-  await pruneClosed(context);
+  await publishReport(pushToMain(), context);
   assert.ok(
-    stored().every(file => file.startsWith("pr-8/")),
+    stored().every(file => file.startsWith("pr-8/") || file.startsWith("main/")),
     stored().join(),
   );
+  assert.ok(stored().some(file => file.startsWith("pr-8/")));
+});
+
+test("the report looks for the verification jobs under the name the workflow gives them", () => {
+  const workflow = readFileSync(path.join(import.meta.dirname, "../../.github/workflows/e2e.yml"), "utf8");
+  const name = /^ {4}name: (Verify \(.*\))$/m.exec(workflow)?.[1];
+  assert.equal(name, `${VERIFY_JOB}\${{ matrix.flavor }})`);
 });

@@ -1,6 +1,3 @@
-// Real processes: each test starts a shell that starts a child of its own, the way `yarn chain`
-// starts a node, and checks that nothing of it is left afterwards.
-
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -24,7 +21,6 @@ const until = async (condition: () => boolean, timeoutMs = 5000) => {
   return condition();
 };
 
-/** A shell script that starts `grandchild` in the background and writes both process ids to `pids`. */
 const family = (dir: string, grandchild: string, then: string) => {
   const pids = path.join(dir, "pids");
   const script = `${grandchild} & echo "$$ $!" > "${pids}"; ${then}`;
@@ -54,7 +50,6 @@ test("stopping everything ends a running command together with the child it star
 
 test("a child that outlives the process that started it, and ignores SIGTERM, is still stopped", async () => {
   const dir = tempDir();
-  // The shell exits at once. Its child keeps running in the same group and does not react to SIGTERM.
   const { script, read } = family(dir, `sh -c 'trap "" TERM; sleep 300'`, "exit 0");
   const service = startService("orphan maker", "sh", ["-c", script], {
     cwd: dir,

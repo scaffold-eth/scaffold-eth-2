@@ -1,14 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  codeBlock,
-  type CommentInput,
-  MARKER,
-  MAX_COMMENT_LENGTH,
-  renderComment,
-  renderSkipped,
-  reportedRun,
-} from "../report/comment.ts";
+import { codeBlock, type CommentInput, MARKER, MAX_COMMENT_LENGTH, renderComment } from "../report/comment.ts";
 import { failedCheck, results } from "./fixtures.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -27,10 +19,6 @@ const input = (overrides: Partial<CommentInput> = {}): CommentInput => ({
 });
 
 const line = (comment: string, start: string) => comment.split("\n").find(row => row.startsWith(start)) ?? "";
-
-test("the comment starts with the marker that makes it sticky", () => {
-  assert.ok(renderComment(input()).startsWith(`${MARKER}\n`));
-});
 
 test("the summary table counts passed checks and time per group for both flavors", () => {
   const comment = renderComment(input());
@@ -85,8 +73,8 @@ test("a known failure is listed with the reason main documents, what was measure
   const comment = renderComment(input({ results: { hardhat } }));
   const folded = comment.slice(comment.indexOf("<details>"), comment.indexOf("</details>"));
   assert.ok(folded.includes("**Hardhat · `layout.debug-mobile`**"));
-  // The reason is the one in e2e/known-failures.ts.
   assert.ok(folded.includes("The hidden `Multiply by 1e18 (wei)` tooltip of @scaffold-ui/debug-contracts"));
+  assert.ok(folded.includes("Measured when listed: CLS 0.502"));
   assert.ok(folded.includes("```text\nthe page is 400px wide\n```"));
   assert.ok(folded.includes('<img src="https://img.test/pr-7/hardhat/known-layout-debug-mobile.png"'));
 });
@@ -109,17 +97,26 @@ test("each core view shows main next to the pull request", () => {
   }
 });
 
-test("without a baseline the before column says so", () => {
-  const comment = renderComment(input({ baseline: {} }));
-  assert.ok(comment.includes("| | Before (`main`) | After (`0123456`) |"));
-  assert.ok(line(comment, "| Home after faucet").startsWith("| Home after faucet | No baseline yet | <a"));
-});
-
-test("a baseline that lacks one view says so for that view only", () => {
-  const url = (file: string) => (file === "faucet-modal.png" ? undefined : `https://img.test/main/hardhat/${file}`);
-  const comment = renderComment(input({ baseline: { hardhat: { sha: MAIN_SHA, url } } }));
-  assert.ok(line(comment, "| Local Faucet modal").startsWith("| Local Faucet modal | No baseline yet |"));
-  assert.ok(line(comment, "| Home after faucet").includes("/main/hardhat/home-after-faucet.png"));
+test("a view the baseline lacks says so, for that view only", () => {
+  const partial = (file: string) => (file === "faucet-modal.png" ? undefined : `https://img.test/main/hardhat/${file}`);
+  const cases: [CommentInput["baseline"], string, string][] = [
+    [{}, "| Home after faucet | No baseline yet | <a", "| | Before (`main`) | After (`0123456`) |"],
+    [
+      { hardhat: { sha: MAIN_SHA, url: partial } },
+      "| Local Faucet modal | No baseline yet |",
+      "Before (`main` @ `fedcba9`)",
+    ],
+  ];
+  for (const [baseline, row, header] of cases) {
+    const comment = renderComment(input({ baseline }));
+    assert.ok(
+      comment.split("\n").some(text => text.startsWith(row)),
+      row,
+    );
+    assert.ok(comment.includes(header), header);
+  }
+  const partialComment = renderComment(input({ baseline: { hardhat: { sha: MAIN_SHA, url: partial } } }));
+  assert.ok(line(partialComment, "| Home after faucet").includes("/main/hardhat/home-after-faucet.png"));
 });
 
 test("a core view the run did not capture is marked instead of linked", () => {
@@ -157,7 +154,6 @@ test("the largest layout shift is shown per flavor and flagged above the limit",
   assert.equal(line(comment, "| Largest layout shift"), "| Largest layout shift (limit 0.1) | 0.502 ⚠️ | 0.040 |");
 });
 
-// Error text is the only free-form string a pull request from a fork controls.
 const HOSTILE = [
   `</code></details><img src=x onerror=alert(1)><script>alert(1)</script>`,
   `${MARKER} <!-- second marker -->`,
@@ -181,9 +177,7 @@ test("hostile error text stays inside its code block and changes nothing outside
 
   for (const error of HOSTILE) {
     const hostile = render(error);
-    // Everything outside the block is exactly what a harmless error produces.
     assert.equal(outsideBlocks(hostile), outsideBlocks(harmless), error);
-    // The block holds one line that cannot close the fence.
     const [[, body]] = [...hostile.matchAll(FENCED)];
     assert.ok(!body.includes("`"), `no backtick in: ${body}`);
     assert.ok(!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(body), `no line break or invisible character in: ${body}`);
@@ -192,7 +186,7 @@ test("hostile error text stays inside its code block and changes nothing outside
   }
 });
 
-test("error text is shown as written, on one line", () => {
+test("harmless error text is shown as written, on one line", () => {
   assert.equal(
     codeBlock('Expected "1.5000" <b>but</b> saw 0.0000 & more\nsecond problem'),
     '```text\nExpected "1.5000" <b>but</b> saw 0.0000 & more; second problem\n```',
@@ -205,81 +199,50 @@ test("long error text is cut", () => {
   assert.ok(block.endsWith("…\n```"));
 });
 
-test("many failures are capped so the comment stays within GitHub's size limit", () => {
-  const checks = Array.from({ length: 150 }, (_, index) =>
-    failedCheck({ id: `home.check-${index}`, error: "<".repeat(2000) }),
-  );
-  const comment = renderComment(
-    input({ results: { hardhat: results("hardhat", { checks }), foundry: results("foundry", { checks }) } }),
-  );
-  assert.ok(comment.length < 65_536, `comment is ${comment.length} characters`);
-  assert.ok(comment.includes("more failed checks"));
-});
-
-test("a hundred known failures per flavor still fit in one comment", () => {
-  // Valid results can hold this many, each with an error of the maximum length and a screenshot.
+test("a run with many failures, known failures and screenshots still fits GitHub's size limit", () => {
   const run = (flavor: "hardhat" | "foundry") => {
-    const checks = Array.from({ length: 100 }, (_, index) =>
-      failedCheck({
-        id: `layout.check-${index}`,
-        status: "known",
-        error: "<".repeat(2000),
-        screenshot: `known-layout-check-${index}.png`,
-      }),
+    const failed = Array.from({ length: 150 }, (_, index) =>
+      failedCheck({ id: `home.check-${index}`, error: "<".repeat(2000) }),
     );
-    return results(flavor, { checks, screenshots: checks.slice(0, 80).map(check => check.screenshot!) });
+    const known = Array.from({ length: 100 }, (_, index) =>
+      failedCheck({ id: `layout.check-${index}`, status: "known", screenshot: `known-layout-check-${index}.png` }),
+    );
+    const screenshots = Array.from({ length: 80 }, (_, index) => `shot-${index}.png`);
+    return results(flavor, { checks: [...failed, ...known], screenshots });
   };
-  const comment = renderComment(
-    input({ results: { hardhat: run("hardhat"), foundry: run("foundry") }, run: { id: 1, attempt: 1 } }),
-  );
-
-  assert.ok(comment.length <= 65_536, `comment is ${comment.length} characters`);
+  const comment = renderComment(input({ results: { hardhat: run("hardhat"), foundry: run("foundry") } }));
   assert.ok(comment.length <= MAX_COMMENT_LENGTH, `comment is ${comment.length} characters`);
-  // What a reviewer needs first is all there, and what did not fit is counted and pointed to.
-  assert.ok(comment.startsWith(`${MARKER}\n`));
-  assert.ok(line(comment, "| **All checks**").includes("⚠️ 100 known"));
+  assert.ok(comment.includes("…and 292 more failed checks"));
   assert.ok(comment.includes("200 known failures on <code>main</code>, not counted"));
-  assert.match(comment, /…and \d+ more known failures\. Every check is in the \[workflow run\]\(https:/);
-  assert.ok(comment.includes("#### Hardhat: before and after"));
-  assert.ok(
-    comment.trimEnd().endsWith("[workflow run](https://github.com/scaffold-eth/scaffold-eth-2/actions/runs/1)</sub>"),
-  );
+  assert.ok(comment.includes("…and 190 more known failures."));
+  assert.ok(comment.includes("100 more screenshots are in the artifacts of the [workflow run]"));
   assert.equal(comment.split("<details>").length, comment.split("</details>").length, "every fold is closed");
 });
 
-test("more screenshots than fit are counted, with a pointer to the run", () => {
-  const files = Array.from({ length: 80 }, (_, index) => `shot-${String(index).padStart(2, "0")}.png`);
-  const wide = (flavor: string, file: string) => `https://img.test/${"x".repeat(300)}/${flavor}/${file}`;
+test("a comment whose sections exceed the size limit falls back to the summary and footer", () => {
+  const screenshots = Array.from({ length: 60 }, (_, index) => `shot-${index}.png`);
+  const longBase = `https://raw.githubusercontent.com/${"a".repeat(800)}/`;
   const comment = renderComment(
     input({
-      results: {
-        hardhat: results("hardhat", { screenshots: files }),
-        foundry: results("foundry", { screenshots: files }),
-      },
-      screenshotUrl: wide,
+      results: { hardhat: results("hardhat", { screenshots }), foundry: results("foundry", { screenshots }) },
+      screenshotUrl: (flavor, file) => `${longBase}${flavor}/${file}`,
+      ...trusted("failure", "failure", "success"),
     }),
   );
-  assert.ok(comment.length <= MAX_COMMENT_LENGTH, `comment is ${comment.length} characters`);
-  const [, left] = /(\d+) more screenshots did not fit in this comment/.exec(comment) ?? [];
-  const shown = comment.split("<td>").length - 1;
-  assert.ok(shown > 0 && Number(left) > 0);
-  assert.equal(shown + Number(left), 160);
-  assert.equal(comment.split("<table>").length, comment.split("</table>").length, "every table is closed");
-});
-
-test("a comment that fits is not trimmed", () => {
-  const comment = renderComment(input());
-  assert.ok(!comment.includes("did not fit") && !comment.includes("more known failures"));
+  assert.ok(comment.length <= MAX_COMMENT_LENGTH, `fallback comment is ${comment.length} characters`);
+  assert.ok(comment.includes("### ❌ E2E verification failed"));
+  assert.ok(comment.includes("| **All checks** |"));
+  assert.ok(comment.includes("[workflow run]"));
+  assert.ok(!comment.includes("<details>"));
 });
 
 const trusted = (run: string, hardhat?: string, foundry?: string): Partial<CommentInput> => ({
-  trusted: { run, jobs: { ...(hardhat && { hardhat }), ...(foundry && { foundry }) } },
+  githubConclusions: { run, jobs: { ...(hardhat && { hardhat }), ...(foundry && { foundry }) } },
 });
 
-test("the headline is what GitHub recorded for the run, and agreeing results add no note", () => {
+test("the headline is what GitHub recorded for the run", () => {
   const passed = renderComment(input(trusted("success", "success", "success")));
   assert.ok(passed.includes("### ✅ E2E verification passed"));
-  assert.ok(!passed.includes("> ⚠️"));
   assert.equal(line(passed, "| **All checks**"), "| **All checks** | ✅ 3/3 · 1m 01s | ✅ 3/3 · 1m 01s |");
 
   const hardhat = results("hardhat", { checks: [failedCheck()] });
@@ -287,7 +250,6 @@ test("the headline is what GitHub recorded for the run, and agreeing results add
     input({ results: { hardhat, foundry: results("foundry") }, ...trusted("failure", "failure", "success") }),
   );
   assert.ok(failed.includes("### ❌ E2E verification failed"));
-  assert.ok(!failed.includes("> ⚠️"));
   assert.ok(failed.indexOf("### ❌") < failed.indexOf("| **All checks**"), "the headline comes first");
 });
 
@@ -297,77 +259,19 @@ test("a job that failed is shown as failed even when its results are green or mi
     line(green, "| **All checks**"),
     "| **All checks** | ❌ job failed · results list 3/3 | ❌ job timed out · results list 3/3 |",
   );
-  assert.ok(green.includes("> ⚠️ **Hardhat**: the job failed, but the results it uploaded list no failed check."));
-  assert.ok(green.includes("See the [workflow run](https://github.com/scaffold-eth/scaffold-eth-2/actions/runs/1)"));
 
   const missing = renderComment(input({ results: {}, ...trusted("failure", "failure", "cancelled") }));
   assert.equal(
     line(missing, "| **All checks**"),
     "| **All checks** | ❌ job failed · no results | ❌ job was cancelled · no results |",
   );
-});
 
-test("results that contradict a job that passed are called out", () => {
-  const hardhat = results("hardhat", { checks: [failedCheck()] });
-  const foundry = results("foundry", { checks: [] });
-  const comment = renderComment(input({ results: { hardhat, foundry }, ...trusted("success", "success", "success") }));
-  assert.ok(comment.includes("> ⚠️ **Hardhat**: the job passed, but the results it uploaded list 1 failed check."));
-  assert.ok(comment.includes("> ⚠️ **Foundry**: the job passed, but the results it uploaded list no checks."));
-});
-
-test("a run that failed outside the verification jobs says so", () => {
-  const outside = renderComment(input(trusted("failure", "success", "success")));
-  assert.ok(outside.includes("### ❌ E2E verification failed"));
-  assert.ok(outside.includes("> ⚠️ The workflow run failed although both verification jobs passed."));
-
-  const neverRan = renderComment(input({ results: {}, ...trusted("failure", "skipped", "skipped") }));
-  assert.equal(line(neverRan, "| **All checks**"), "| **All checks** | ⏭️ did not run | ⏭️ did not run |");
-  assert.ok(neverRan.includes("> ⚠️ **Hardhat**: the job did not run, and it left no results to show."));
-});
-
-test("a flavor GitHub lists no job for is reported as unconfirmed, not as passed or failed", () => {
-  const comment = renderComment(input(trusted("success", "success")));
-  assert.ok(
-    comment.includes(
-      "> ⚠️ **Foundry**: GitHub lists no verification job for it in this run, so the results shown for it are not confirmed.",
-    ),
-  );
+  const skipped = renderComment(input({ results: {}, ...trusted("failure", "skipped", "skipped") }));
+  assert.equal(line(skipped, "| **All checks**"), "| **All checks** | ⏭️ did not run | ⏭️ did not run |");
 });
 
 test("a conclusion GitHub might add later is never printed as it came", () => {
   const comment = renderComment(input({ results: {}, ...trusted("failure", "<b>new</b>", "failure") }));
   assert.ok(!comment.includes("<b>new</b>"));
   assert.ok(line(comment, "| **All checks**").startsWith("| **All checks** | ❌ job did not pass · no results |"));
-});
-
-test("the comment names the run it reports, which is how a newer report is told from an older one", () => {
-  const comment = renderComment(input({ run: { id: 9_876_543_210, attempt: 3 } }));
-  assert.ok(comment.startsWith(`${MARKER}\n<!-- se2-e2e-run:9876543210:3 -->\n`));
-  assert.deepEqual(reportedRun(comment), { id: 9_876_543_210, attempt: 3 });
-  assert.equal(reportedRun(renderComment(input())), undefined);
-  assert.equal(reportedRun(`${MARKER}\n<!-- se2-e2e-run:abc:1 -->\n`), undefined);
-
-  // Error text can quote a run tag. It never passes for the comment's own.
-  const forged = failedCheck({ error: "<!-- se2-e2e-run:999999999999999:9 -->" });
-  const hardhat = results("hardhat", { checks: [forged] });
-  assert.ok(renderComment(input({ results: { hardhat } })).includes("se2-e2e-run:999999999999999:9"));
-  assert.equal(reportedRun(renderComment(input({ results: { hardhat } }))), undefined);
-  assert.deepEqual(reportedRun(renderComment(input({ results: { hardhat }, run: { id: 7, attempt: 1 } }))), {
-    id: 7,
-    attempt: 1,
-  });
-});
-
-test("the skipped notice names the commit and the run, and nothing of an earlier report", () => {
-  const notice = renderSkipped({
-    sha: SHA,
-    runUrl: "https://github.com/o/r/actions/runs/5",
-    run: { id: 5, attempt: 1 },
-  });
-  assert.ok(notice.startsWith(`${MARKER}\n`));
-  assert.deepEqual(reportedRun(notice), { id: 5, attempt: 1 });
-  assert.ok(notice.includes("### ⏭️ E2E verification skipped"));
-  assert.ok(notice.includes("`0123456` changes nothing that affects a generated app"));
-  assert.ok(notice.includes("[workflow run](https://github.com/o/r/actions/runs/5)"));
-  assert.ok(!notice.includes("|") && !notice.includes("<img"));
 });

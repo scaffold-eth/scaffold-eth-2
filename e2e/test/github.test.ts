@@ -4,7 +4,6 @@ import { GitHub } from "../report/github.ts";
 
 type Call = { method: string; url: string; body?: unknown };
 
-/** A stand-in for api.github.com that answers GET requests from `routes` and records every call. */
 const fakeApi = (routes: Record<string, unknown[]>) => {
   const calls: Call[] = [];
   const request = ((url: string, init: RequestInit) => {
@@ -15,7 +14,7 @@ const fakeApi = (routes: Record<string, unknown[]>) => {
     const route = pathname.replace("/repos/owner/repo", "");
     const items = routes[route] ?? [];
     const batch = items.slice((page - 1) * 100, page * 100);
-    // Lists of jobs come wrapped in an object. A route that ends in a number is a single item.
+    // GitHub wraps a list of jobs in an object.
     const answer = route.endsWith("/jobs")
       ? { total_count: items.length, jobs: batch }
       : /\/\d+$/.test(route)
@@ -34,35 +33,6 @@ const pull = (number: number, sha: string, repo: string | null, base = "main") =
 });
 
 const writes = (calls: Call[]) => calls.filter(call => call.method !== "GET");
-
-test("the first report creates the comment", async () => {
-  const { calls, github } = fakeApi({ "/issues/7/comments": [] });
-  await github.upsertComment(7, "<!-- marker -->", "<!-- marker -->\nbody");
-  assert.deepEqual(writes(calls), [
-    {
-      method: "POST",
-      url: "https://api.github.com/repos/owner/repo/issues/7/comments",
-      body: { body: "<!-- marker -->\nbody" },
-    },
-  ]);
-});
-
-test("later reports update the bot's comment in place", async () => {
-  const { calls, github } = fakeApi({
-    "/issues/7/comments": [
-      { id: 1, body: "unrelated", user: { login: "github-actions[bot]" } },
-      { id: 2, body: "<!-- marker -->\nold", user: { login: "github-actions[bot]" } },
-    ],
-  });
-  await github.upsertComment(7, "<!-- marker -->", "<!-- marker -->\nnew");
-  assert.deepEqual(writes(calls), [
-    {
-      method: "PATCH",
-      url: "https://api.github.com/repos/owner/repo/issues/comments/2",
-      body: { body: "<!-- marker -->\nnew" },
-    },
-  ]);
-});
 
 test("a comment by someone else that copies the marker is never edited", async () => {
   const { calls, github } = fakeApi({
@@ -111,17 +81,12 @@ test("a branch name is sent as data, whatever it contains", async () => {
   assert.equal(searchParams.get("state"), "open");
 });
 
-test("every open pull request is listed, across pages", async () => {
-  const { github } = fakeApi({ "/pulls": Array.from({ length: 230 }, (_, index) => pull(index + 1, "sha", "a/b")) });
-  assert.equal((await github.openPullRequests()).length, 230);
-});
-
 test("the jobs of a run are read with their conclusions, across pages, for the latest attempt only", async () => {
   const jobs = [
-    { name: "Detect changes", conclusion: "success", run_attempt: 2 },
-    { name: "Verify (hardhat)", conclusion: "failure", run_attempt: 2 },
-    ...Array.from({ length: 120 }, (_, index) => ({ name: `Other ${index}`, conclusion: null, run_attempt: 2 })),
-    { name: "Verify (foundry)", conclusion: "skipped", run_attempt: 2 },
+    { name: "Detect changes", conclusion: "success" },
+    { name: "Verify (hardhat)", conclusion: "failure" },
+    ...Array.from({ length: 120 }, (_, index) => ({ name: `Other ${index}`, conclusion: null })),
+    { name: "Verify (foundry)", conclusion: "skipped" },
   ];
   const { calls, github } = fakeApi({ "/actions/runs/42/jobs": jobs });
   const read = await github.runJobs(42);
@@ -134,25 +99,4 @@ test("the jobs of a run are read with their conclusions, across pages, for the l
     ],
   );
   assert.equal(new URL(calls[0].url).searchParams.get("filter"), "latest");
-});
-
-test("a pull request's head is read as it is right now", async () => {
-  const { github } = fakeApi({
-    "/pulls/7": [pull(7, "sha", "eve/repo")],
-    "/pulls/8": [{ ...pull(8, "old", "eve/repo"), state: "closed" }],
-  });
-  assert.deepEqual(await github.pullRequestHead(7), { open: true, sha: "sha" });
-  assert.deepEqual(await github.pullRequestHead(8), { open: false, sha: "old" });
-});
-
-test("the bot's own comment is found by its marker, and nobody else's", async () => {
-  const { github } = fakeApi({
-    "/issues/7/comments": [
-      { id: 1, body: "<!-- marker --> copied", user: { login: "mallory" } },
-      { id: 2, body: "<!-- marker -->\nreport", user: { login: "github-actions[bot]" } },
-    ],
-    "/issues/8/comments": [{ id: 3, body: "<!-- marker -->", user: { login: "mallory" } }],
-  });
-  assert.deepEqual(await github.findComment(7, "<!-- marker -->"), { id: 2, body: "<!-- marker -->\nreport" });
-  assert.equal(await github.findComment(8, "<!-- marker -->"), undefined);
 });

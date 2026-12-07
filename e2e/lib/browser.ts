@@ -1,20 +1,17 @@
-// One headless browser session, driven through the `agent-browser` CLI pinned in package.json.
-// Input goes through agent-browser's own actions, which refuse to click an element that is hidden
-// or covered, as a user could not click it either. Reads go through `evaluate`.
-
-import { execFile } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { exec } from "./processes.ts";
 
 const AGENT_BROWSER = path.resolve(import.meta.dirname, "../../node_modules/.bin/agent-browser");
 
-// Generous, because the dev server compiles each route on its first visit and CI runners are slow.
-// Only a failing step ever waits this long.
+// Next.js dev compiles each route on its first visit, which is slow on CI runners.
 const ACTION_TIMEOUT_MS = 30_000;
 const WAIT_TIMEOUT_MS = 20_000;
 
-/** A CSS selector, an ARIA role with its exact accessible name, or the exact visible text. */
+const NAVIGATION_ERRORS =
+  /Execution context was destroyed|Cannot find context with specified id|No frame for given id found|navigated or closed/;
+
 export type Target = string | { role: string; name: string } | { text: string };
 
 export type ConsoleMessage = { type: string; text: string };
@@ -44,35 +41,21 @@ export class Browser {
     this.logFile = logFile;
   }
 
-  private command(args: string[], stdin?: string): Promise<Record<string, unknown>> {
-    return new Promise((resolve, reject) => {
-      const child = execFile(
-        AGENT_BROWSER,
-        ["--session", this.session, "--json", ...args],
-        {
-          env: { ...process.env, AGENT_BROWSER_DEFAULT_TIMEOUT: String(ACTION_TIMEOUT_MS) },
-          maxBuffer: 32 * 1024 * 1024,
-        },
-        (_error, stdout, stderr) => {
-          const line = stdout.trim().split("\n").at(-1) ?? "";
-          let reply: Reply;
-          try {
-            reply = JSON.parse(line) as Reply;
-          } catch {
-            reply = { success: false, data: null, error: (stderr || stdout).trim().slice(-500) || "no output" };
-          }
-          const shown = stdin === undefined ? args.join(" ") : `${args.join(" ")} <script>`;
-          appendFileSync(this.logFile, `$ ${shown}\n${reply.success ? "ok" : `FAILED: ${reply.error}`}\n`);
-          if (reply.success) resolve(reply.data ?? {});
-          else reject(new Error(reply.error ?? "agent-browser failed"));
-        },
-      );
-      child.stdin?.on("error", (err: NodeJS.ErrnoException) => {
-        if (err.code !== "EPIPE") reject(err);
-      });
-      if (stdin !== undefined) child.stdin?.end(stdin);
-      else child.stdin?.end();
+  private async command(args: string[], stdin?: string): Promise<Record<string, unknown>> {
+    const { stdout, stderr } = await exec(AGENT_BROWSER, ["--session", this.session, "--json", ...args], {
+      env: { ...process.env, AGENT_BROWSER_DEFAULT_TIMEOUT: String(ACTION_TIMEOUT_MS) },
+      stdin,
     });
+    let reply: Reply;
+    try {
+      reply = JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as Reply;
+    } catch {
+      reply = { success: false, data: null, error: (stderr || stdout).trim().slice(-500) || "no output" };
+    }
+    const shown = stdin === undefined ? args.join(" ") : `${args.join(" ")} <script>`;
+    appendFileSync(this.logFile, `$ ${shown}\n${reply.success ? "ok" : `FAILED: ${reply.error}`}\n`);
+    if (!reply.success) throw new Error(reply.error ?? "agent-browser failed");
+    return reply.data ?? {};
   }
 
   async open(url: string) {
@@ -93,17 +76,13 @@ export class Browser {
     });
   }
 
-  /** Clears the field and types `value` into it. */
   async fill(target: Target, value: string) {
     await this.command(actionArgs("fill", target, [value])).catch((error: Error) => {
       throw new Error(`Could not fill ${describe(target)}: ${error.message}`);
     });
   }
 
-  /**
-   * Runs `fn` in the page and returns its result. `fn` is sent as source text, so it can use only
-   * its arguments and the page's globals, never anything from this file's scope.
-   */
+  // `fn` is sent as source text: it sees only its arguments and the page's globals.
   async evaluate<Args extends unknown[], Result>(
     fn: (...args: Args) => Result | Promise<Result>,
     ...args: Args
@@ -112,10 +91,6 @@ export class Browser {
     return (await this.command(["eval", "--stdin"], script)).result as Result;
   }
 
-  /**
-   * Reads the page with `read` until `accept` holds, and returns that reading. The error of a
-   * timeout names `what` was awaited and the last reading, so a failure says what the page showed.
-   */
   async waitFor<Args extends unknown[], Result>(
     what: string,
     read: (...args: Args) => Result | Promise<Result>,
@@ -132,7 +107,7 @@ export class Browser {
         lastError = undefined;
         if (accept(last)) return last;
       } catch (error) {
-        // A navigation in progress destroys the page the script ran in. The next reading settles it.
+        if (!NAVIGATION_ERRORS.test((error as Error).message)) throw error;
         lastError = (error as Error).message;
       }
       await sleep(100);
@@ -141,13 +116,12 @@ export class Browser {
     throw new Error(`Expected ${what}, but after ${timeoutMs / 1000}s the page showed: ${saw}`);
   }
 
-  /** Waits until the visible text of the page contains every one of `texts`. */
   async waitForText(texts: string | string[], timeoutMs?: number) {
     const wanted = [texts].flat();
     await this.waitFor(
       `the page to show ${wanted.map(text => `"${text}"`).join(" and ")}`,
       (expected: string[]) => {
-        const visible = document.body.innerText;
+        const visible = document.body?.innerText ?? "";
         return expected.filter(text => !visible.includes(text));
       },
       [wanted],
@@ -159,20 +133,19 @@ export class Browser {
   }
 
   async waitForUrl(what: string, accept: (url: URL) => boolean, timeoutMs = WAIT_TIMEOUT_MS) {
-    const deadline = Date.now() + timeoutMs;
-    let url = await this.url();
-    while (!accept(new URL(url))) {
-      if (Date.now() > deadline) throw new Error(`Expected the URL to be ${what}, but it is ${url}`);
-      await sleep(100);
-      url = await this.url();
-    }
+    await this.waitFor(
+      `the URL to be ${what}`,
+      () => location.href,
+      [],
+      href => accept(new URL(href)),
+      timeoutMs,
+    );
   }
 
   async setViewport({ width, height }: Viewport) {
     await this.command(["set", "viewport", String(width), String(height)]);
   }
 
-  /** Emulates the operating system's light or dark preference. */
   async setColorScheme(scheme: "light" | "dark") {
     await this.command(["set", "media", scheme]);
   }
@@ -181,7 +154,6 @@ export class Browser {
     await this.command(["screenshot", file]);
   }
 
-  /** Console messages and uncaught page errors since the last `clearLogs`. */
   async logs(): Promise<{ console: ConsoleMessage[]; pageErrors: string[] }> {
     const { messages } = await this.command(["console"]);
     const { errors } = await this.command(["errors"]);
@@ -193,7 +165,6 @@ export class Browser {
     };
   }
 
-  /** Captured network requests since the last `clearLogs`. */
   async networkRequests(): Promise<NetworkRequest[]> {
     const { requests } = await this.command(["network", "requests"]);
     return Array.isArray(requests) ? (requests as NetworkRequest[]) : [];
@@ -209,7 +180,6 @@ export class Browser {
     return ((await this.command(["tab", "list"])).tabs as unknown[]).length;
   }
 
-  /** Closes the tab in front. The tab that was in front before it is in front again. */
   async closeTab() {
     await this.command(["tab", "close"]);
   }

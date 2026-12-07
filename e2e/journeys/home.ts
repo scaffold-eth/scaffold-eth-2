@@ -1,5 +1,3 @@
-// Home page: a new visitor gets a burner wallet without a click and funds it from both faucets.
-
 import { expect, expectEqual } from "../lib/checks.ts";
 import { visibleAttributes, visibleTexts } from "../lib/page.ts";
 import { ETHER, shorten } from "../lib/rpc.ts";
@@ -8,9 +6,9 @@ import { type Session, TX_DONE } from "./session.ts";
 const SHORT_ADDRESS = /^0x[0-9a-fA-F]{4}\.\.\.[0-9a-fA-F]{4}$/;
 
 export const home = async (session: Session) => {
-  const { browser, rpc, recorder } = session;
+  const { browser, rpc } = session;
 
-  await recorder.check("home.render", async () => {
+  await session.check("home.render", async () => {
     await browser.open(session.url("/"));
     await browser.waitForText([
       "Welcome to",
@@ -21,8 +19,7 @@ export const home = async (session: Session) => {
     ]);
   });
 
-  await recorder.check("home.burner", async () => {
-    // The header shows the connected wallet, and the page links the same address under "Connected Address:".
+  await session.check("home.burner", async () => {
     const header = await browser.waitFor("a connected wallet address in the header", visibleTexts, ["summary"], texts =>
       texts.some(text => SHORT_ADDRESS.test(text)),
     );
@@ -40,13 +37,13 @@ export const home = async (session: Session) => {
     expectEqual(await rpc.balance(address), 0n, "the new burner wallet's balance on chain");
   });
 
-  await recorder.check("home.header-faucet", async () => {
+  await session.check("home.header-faucet", async () => {
     await browser.click('button[aria-label="Grab funds from faucet"]');
     await session.waitForHeaderBalance("1.0000");
     expectEqual(await rpc.balance(session.burner), ETHER, "the burner wallet's balance on chain");
   });
 
-  await recorder.check("home.footer-faucet", async () => {
+  await session.check("home.footer-faucet", async () => {
     await browser.click({ text: "Faucet" });
     await browser.waitForText("Local Faucet");
     await browser.fill('input[placeholder="Destination Address"]', session.burner);

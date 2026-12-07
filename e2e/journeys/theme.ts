@@ -1,6 +1,3 @@
-// Theme: the footer toggle repaints the page, and the choice survives a reload even when the
-// operating system prefers the other theme.
-
 import { expectEqual } from "../lib/checks.ts";
 import { paintedTheme } from "../lib/page.ts";
 import type { Session } from "./session.ts";
@@ -16,9 +13,9 @@ const waitForTheme = (session: Session, theme: "light" | "dark", when: string) =
   );
 
 export const theme = async (session: Session) => {
-  const { browser, recorder } = session;
+  const { browser } = session;
 
-  await recorder.check("theme.dark", async () => {
+  await session.check("theme.dark", async () => {
     await browser.setColorScheme("light");
     await browser.open(session.url("/"));
     await waitForTheme(session, "light", "for a visitor whose system is light");
@@ -28,18 +25,17 @@ export const theme = async (session: Session) => {
   });
   await session.shot("home-dark");
 
-  await recorder.check("theme.dark-persists", async () => {
+  await session.check("theme.dark-persists", async () => {
     await browser.reload();
     await waitForTheme(session, "dark", "after a reload");
   });
 
-  await recorder.check("theme.light", async () => {
+  await session.check("theme.light", async () => {
     await browser.click(TOGGLE);
     await waitForTheme(session, "light", "after switching the toggle off");
   });
 
-  await recorder.check("theme.light-persists", async () => {
-    // The stored choice wins over the system preference.
+  await session.check("theme.light-persists", async () => {
     await browser.setColorScheme("dark");
     await browser.reload();
     await waitForTheme(session, "light", "after a reload on a system that prefers dark");
