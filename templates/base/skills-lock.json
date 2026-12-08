@@ -36,13 +36,6 @@
       "skillPath": "crops/SKILL.md",
       "computedHash": "2600695c1dddba72239aaa363dfd0f248d69c3d76b06d845aaf1cf7fe08a8ad3"
     },
-    "frontend-playbook": {
-      "source": "austintgriffith/ethskills",
-      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
-      "sourceType": "github",
-      "skillPath": "frontend-playbook/SKILL.md",
-      "computedHash": "9032d31b5f03f23dab341bb8677ec1b88eb8100d6347def85215351a9c64bb1b"
-    },
     "frontend-ux": {
       "source": "austintgriffith/ethskills",
       "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
@@ -71,33 +64,12 @@
       "skillPath": "l2s/SKILL.md",
       "computedHash": "31637ed191475ff693c70dfdb6214ed63db47a03195be66d292def3f38d679a5"
     },
-    "noir": {
-      "source": "austintgriffith/ethskills",
-      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
-      "sourceType": "github",
-      "skillPath": "noir/SKILL.md",
-      "computedHash": "c09e3fe22d77b741cd2507477e648d73ce3472cc15dea1d7945f0502aefb70f9"
-    },
-    "orchestration": {
-      "source": "austintgriffith/ethskills",
-      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
-      "sourceType": "github",
-      "skillPath": "orchestration/SKILL.md",
-      "computedHash": "3e8b53a4c29b5457799ee80c7c881b051d03625fb8b0e3f83f2d3a10454d18ae"
-    },
     "protocol": {
       "source": "austintgriffith/ethskills",
       "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
       "sourceType": "github",
       "skillPath": "protocol/SKILL.md",
       "computedHash": "123187c7653a6cf579bacd7c18de1609a87861ed1e430830e134c717f7c77cfa"
-    },
-    "qa": {
-      "source": "austintgriffith/ethskills",
-      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
-      "sourceType": "github",
-      "skillPath": "qa/SKILL.md",
-      "computedHash": "c3e6392fcaf13f80fd39e83de0860b4f30d851ebaf203068eb436f16164cd24d"
     },
     "security": {
       "source": "austintgriffith/ethskills",
