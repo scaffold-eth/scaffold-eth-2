@@ -15,7 +15,7 @@ export default deployScript(
       should have sufficient balance to pay for the gas fees for contract creation.
 
       You can generate a random account with `yarn generate` or `yarn account:import` to import your
-      existing PK which will fill DEPLOYER_PRIVATE_KEY_ENCRYPTED in the .env file (then used on hardhat.config.ts)
+      existing PK, which are saved in Hardhat's encrypted keystore (then used on hardhat.config.ts)
       You can run the `yarn account` command to check your balance in every network.
     */
     const { deployer } = env.namedAccounts;

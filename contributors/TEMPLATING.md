@@ -239,8 +239,9 @@ export default withDefaults(
   ({ preContent, configOverrides }) => `
 ${preContent}
 
-const deployerPrivateKey =
-  process.env.__RUNTIME_DEPLOYER_PRIVATE_KEY ?? "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+import { configVariable } from "hardhat/config";
+
+const deployerPrivateKey = configVariable("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY");
 
 const config = ${stringify(deepMerge(defaultConfig, configOverrides[0]))};
 
