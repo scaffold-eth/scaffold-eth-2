@@ -17,7 +17,7 @@ async function main() {
     source === "env"
       ? `env var "${DEPLOYER_KEY}"`
       : `Hardhat ${source === "dev" ? "development" : "production"} keystore ("${DEPLOYER_KEY}")`;
-  console.log(await QRCode.toString(address, { type: "terminal", small: true }));
+  console.log("\n" + (await QRCode.toString(address, { type: "terminal", small: true })));
   console.log("Public address:", address);
   console.log(`Keystore: ${sourceLabel}\n`);
 
