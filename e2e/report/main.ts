@@ -13,12 +13,12 @@ const store = { repository, token: required("GITHUB_TOKEN") };
 const run: Run = {
   id: Number(required("RUN_ID")),
   attempt: Number(required("RUN_ATTEMPT")),
-  event: required("RUN_EVENT") as Run["event"],
+  event: required("RUN_EVENT"),
   conclusion: required("RUN_CONCLUSION"),
   sha: required("RUN_HEAD_SHA"),
-  branch: required("RUN_HEAD_BRANCH"),
+  branch: process.env.RUN_BRANCH ?? "",
   headRepository: process.env.RUN_HEAD_REPOSITORY ?? "",
-  workflow: required("RUN_WORKFLOW_PATH"),
+  pullRequest: process.env.PULL_REQUEST ? Number(process.env.PULL_REQUEST) : undefined,
 };
 const artifactsDir = path.resolve(required("ARTIFACTS_DIR"));
 console.log(await publishReport(run, { github: new GitHub(repository, store.token), store, artifactsDir }));

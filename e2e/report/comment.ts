@@ -86,7 +86,10 @@ const headline = ({ githubConclusions }: CommentInput): string[] => {
 
 const summaryTable = (input: CommentInput): string => {
   const { results } = input;
-  const maxCls = FLAVORS.map(flavor => {
+  // A CI comment shows every flavor, so a crashed one shows as failed. A local or per-job table shows what ran.
+  const present = FLAVORS.filter(flavor => results[flavor]);
+  const flavors = input.githubConclusions || present.length === 0 ? FLAVORS : present;
+  const maxCls = flavors.map(flavor => {
     const values = Object.entries(results[flavor]?.metrics ?? {})
       .filter(([name]) => name.startsWith("cls."))
       .map(([, value]) => value);
@@ -96,20 +99,20 @@ const summaryTable = (input: CommentInput): string => {
   });
   const row = (label: string, values: string[]) => `| ${label} | ${values.join(" | ")} |`;
   const groupCells = (groupId: string) =>
-    FLAVORS.map(flavor => summaryCell(results[flavor]?.checks.filter(check => groupOf(check.id) === groupId)));
+    flavors.map(flavor => summaryCell(results[flavor]?.checks.filter(check => groupOf(check.id) === groupId)));
 
   return [
     row(
       "",
-      FLAVORS.map(flavor => FLAVOR_NAMES[flavor]),
+      flavors.map(flavor => FLAVOR_NAMES[flavor]),
     ),
     row(
       ":--",
-      FLAVORS.map(() => ":--"),
+      flavors.map(() => ":--"),
     ),
     row(
       "**All checks**",
-      FLAVORS.map(flavor => totalCell(results[flavor], input, flavor)),
+      flavors.map(flavor => totalCell(results[flavor], input, flavor)),
     ),
     ...GROUPS_IN_TABLE_ORDER.map(group => row(group.title, groupCells(group.id))),
     row(`Largest layout shift (limit ${CLS_LIMIT})`, maxCls),

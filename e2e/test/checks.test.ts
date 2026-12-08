@@ -117,6 +117,36 @@ test("what the recorder writes is accepted by the report's parser", async () => 
   assert.deepEqual(parseResults(written), written);
 });
 
+test("the recorder hands over every check and screenshot as soon as it is recorded", async () => {
+  const seen: string[][] = [];
+  const recorder: Recorder = new Recorder("hardhat", [], () => {
+    const { checks, screenshots } = recorder.results();
+    seen.push([...checks.map(check => check.id), ...screenshots]);
+  });
+  await quiet(async () => {
+    await recorder.check("home.render", () => Promise.resolve());
+    recorder.addScreenshot("home.png");
+    recorder.skip("debug.journey", "the app did not start");
+  });
+  assert.deepEqual(seen, [["home.render"], ["home.render", "home.png"], ["home.render", "debug.journey", "home.png"]]);
+});
+
+test("an update callback error does not record a passing check a second time as failed", async () => {
+  const recorder = new Recorder("hardhat", [], () => {
+    throw new Error("disk full");
+  });
+  await quiet(() =>
+    assert.rejects(
+      recorder.check("home.render", () => Promise.resolve()),
+      /disk full/,
+    ),
+  );
+  assert.deepEqual(
+    recorder.checks.map(check => [check.id, check.status]),
+    [["home.render", "pass"]],
+  );
+});
+
 test("the recorder refuses ids and file names the report would reject", async () => {
   await assert.rejects(record("unknown.check"), /known group/);
   assert.throws(() => new Recorder("hardhat").addScreenshot("../escape.png"), /not a valid screenshot/);

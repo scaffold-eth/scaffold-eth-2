@@ -8,9 +8,9 @@ Runs on macOS and Linux with Node 22.18 or newer. It needs nothing besides `yarn
 
 ```sh
 yarn install
-yarn agent-browser install     # once, downloads Chrome for Testing
-                               # on Linux: yarn agent-browser install --with-deps
-                               # which also installs the system libraries Chrome needs
+yarn playwright-core install chromium --no-shell   # once, downloads Chrome for Testing
+# on Linux: yarn playwright-core install --with-deps chromium --no-shell
+# which also installs the system libraries Chrome needs
 
 yarn verify:e2e --flavor hardhat
 yarn verify:e2e --flavor foundry
@@ -95,12 +95,13 @@ Assert what a user or the chain can observe: visible text, accessible names, URL
 
 ## In CI
 
-Two workflows, split so that pull requests from forks get the same report without getting any access:
+One workflow, [`e2e.yml`](../.github/workflows/e2e.yml) (**E2E Verification**), runs on every pull request and on every push to `main`:
 
-- [`e2e.yml`](../.github/workflows/e2e.yml), **E2E Verification**, runs this suite for both flavors on every pull request and on every push to `main`. It has a read-only token and no secrets, and uploads `results.json` and the screenshots as artifacts. Its `E2E` job is the one to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app. A renamed file counts under both of its names, and a change too large for GitHub to list in full is always verified.
-- [`e2e-report.yml`](../.github/workflows/e2e-report.yml), **E2E Report**, runs after it, from `main`, with write access. It never checks out or runs code from the pull request: an artifact is data that `report/` validates (`results.json` parsed into a fixed shape, check ids and file names matched against strict patterns, error text shown only inside code blocks, screenshots kept only when they are regular PNG files within size limits).
+- The `Verify` jobs run this suite for both flavors with a read-only token and no secrets, and upload `results.json` and the screenshots as artifacts. Pull requests from forks get exactly this: the full verification and the artifacts, but no published screenshots and no comment.
+- The `E2E` job is the one to require in branch protection: it is green when both flavors pass, and also when a change touches nothing that affects a generated app. A renamed file counts under both of its names, and a change too large for GitHub to list in full is always verified.
+- The `Publish screenshots and comment` job runs only for pull requests from this repository and pushes to `main`. It has write access: it stores the screenshots and creates or updates the pull request comment. It treats the artifacts as data that `report/` validates (`results.json` parsed into a fixed shape, check ids and file names matched against strict patterns, error text shown only inside code blocks, screenshots kept only when they are regular PNG files within size limits).
 
-Which pull request a run belongs to, and whether it ran on `main` of this repository, comes from GitHub's description of the run, never from the artifact. So does whether it passed: the report asks GitHub how each `Verify` job ended. That decides the comment's headline, forces a flavor's total to red when its job did not pass, and decides whether a flavor may become the baseline. A run whose verification jobs were all skipped reports nothing.
+Which pull request a run belongs to, and whether it ran on `main` of this repository, comes from the workflow's event, never from the artifact. `report/` refuses a run from a fork on its own as well. Whether a flavor passed comes from GitHub too: the report asks how each `Verify` job ended. That decides the comment's headline, forces a flavor's total to red when its job did not pass, and decides whether a flavor may become the baseline. A pull request that was closed or got newer commits gets neither screenshots nor a comment.
 
 Screenshots live on the `ci-screenshots` branch, which always holds a single commit:
 

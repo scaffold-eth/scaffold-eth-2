@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import type { Flavor } from "../lib/results.ts";
 import { type Store, updateScreenshots, type Upload } from "../report/screenshot-host.ts";
 import { PNG, tempDir } from "./fixtures.ts";
 
@@ -83,4 +84,39 @@ test("a publisher whose push lost the race asks again which pull requests are op
 
   assert.equal(asked, 2);
   assert.deepEqual(stored(store), ["pr-1/hardhat/home.png", "pr-2/hardhat/home.png"]);
+});
+
+const withFailingCatFile = async <T>(run: () => Promise<T>): Promise<T> => {
+  const dir = tempDir();
+  const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const shim = `#!/bin/sh\n[ "$1" = cat-file ] && { echo "fatal: could not fetch from promisor remote" >&2; exit 128; }\nexec "${realGit}" "$@"\n`;
+  writeFileSync(path.join(dir, "git"), shim, { mode: 0o755 });
+  const { PATH } = process.env;
+  process.env.PATH = `${dir}:${PATH}`;
+  try {
+    return await run();
+  } finally {
+    process.env.PATH = PATH;
+  }
+};
+
+test("a baseline manifest that cannot be fetched stops the publish instead of dropping the other flavor", async () => {
+  const store = newStore();
+  const publishMain = (flavor: Flavor, content: string, sha = SHA) =>
+    updateScreenshots(store, {
+      folder: "main",
+      uploads: [{ ...upload(["home.png"], content), flavor }],
+      sha,
+      openPullRequests: open(),
+    });
+  await publishMain("hardhat", "hardhat v1");
+  await publishMain("foundry", "foundry v1");
+  const before = tip(store);
+
+  await assert.rejects(
+    withFailingCatFile(() => publishMain("hardhat", "hardhat v2", "b".repeat(40))),
+    /could not fetch/,
+  );
+  assert.equal(tip(store), before);
+  assert.deepEqual(Object.keys(JSON.parse(content(store, "main/manifest.json")) as object), ["hardhat", "foundry"]);
 });

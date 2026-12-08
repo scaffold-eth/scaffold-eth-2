@@ -95,16 +95,20 @@ export class Session {
 
   async journey(name: string, run: () => Promise<void>) {
     console.log(`\n${name}`);
-    await this.browser.clearLogs();
     this.clean = emptyClean();
     const failedBefore = this.recorder.failed.length;
+    this.browser.clearLogs();
     await run().catch((error: Error) => this.check(`${name}.journey`, () => Promise.reject(error)));
     await this.recorder.check(`clean.${name}`, () => this.expectClean(name), this.screenshot);
     if (this.recorder.failed.length > failedBefore) await this.resetPage();
   }
 
   private async resetPage() {
-    await this.browser.open(await this.browser.url()).catch(() => undefined);
+    try {
+      await this.browser.open(await this.browser.url());
+    } catch {
+      // The next journey opens its own page.
+    }
   }
 
   async shot(name: string) {
@@ -158,13 +162,10 @@ export class Session {
     };
   }
 
-  async checkConsole(allowOnce: RegExp[] = []) {
-    const { console: messages, pageErrors } = await this.browser.logs();
-    // agent-browser keeps a bounded log. When it dropped old messages, everything it holds is new.
-    const newMessages = messages.slice(messages.length >= this.clean.seenConsole ? this.clean.seenConsole : 0);
-    const newPageErrors = pageErrors.slice(
-      pageErrors.length >= this.clean.seenPageErrors ? this.clean.seenPageErrors : 0,
-    );
+  checkConsole(allowOnce: RegExp[] = []) {
+    const { console: messages, pageErrors } = this.browser.logs();
+    const newMessages = messages.slice(this.clean.seenConsole);
+    const newPageErrors = pageErrors.slice(this.clean.seenPageErrors);
     this.clean.seenConsole = messages.length;
     this.clean.seenPageErrors = pageErrors.length;
 
@@ -202,25 +203,22 @@ export class Session {
     this.noteProblem(`Next.js error overlay on ${pathname}${count}: ${overlay.text}`);
   }
 
-  async checkLocalNetwork() {
+  checkLocalNetwork() {
     const localOrigins = new Set([
       new URL(this.appUrl).origin,
       `http://127.0.0.1:${CHAIN_PORT}`,
       `http://localhost:${CHAIN_PORT}`,
     ]);
-    const requests = await this.browser.networkRequests().catch(() => []);
-    for (const request of requests) {
-      if (typeof request.status !== "number" || request.status < 400) continue;
-      if (!URL.canParse(request.url) || !localOrigins.has(new URL(request.url).origin)) continue;
-      const method = request.method ?? "GET";
-      this.clean.lines.push(`[http ${request.status}] ${method} ${request.url}`);
-      this.noteProblem(`failed local request: ${method} ${request.url} (${request.status})`);
+    for (const { url, method, status } of this.browser.networkRequests()) {
+      if (status < 400 || !URL.canParse(url) || !localOrigins.has(new URL(url).origin)) continue;
+      this.clean.lines.push(`[http ${status}] ${method} ${url}`);
+      this.noteProblem(`failed local request: ${method} ${url} (${status})`);
     }
   }
 
   async expectClean(journeyName: string) {
-    await this.checkConsole();
-    await this.checkLocalNetwork();
+    this.checkConsole();
+    this.checkLocalNetwork();
     await this.checkOverlay();
     writeFileSync(path.join(this.outDir, "logs", `console-${journeyName}.log`), `${this.clean.lines.join("\n")}\n`);
     expect(this.clean.problems.length === 0, this.clean.problems.join("\n"));

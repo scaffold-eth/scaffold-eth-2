@@ -3,6 +3,9 @@ import { textOf, visibleAttributes, visibleTexts } from "../lib/page.ts";
 import { formatEth4, type RpcTransaction, shorten } from "../lib/rpc.ts";
 import type { Session } from "./session.ts";
 
+// The footer comes after <main>. The Debug Contracts page links to the explorer from the footer only.
+const FOOTER = "main ~ *";
+
 const PAGE_SIZE = 20;
 const TRANSACTIONS_FOR_PAGINATION = PAGE_SIZE + 5;
 
@@ -23,10 +26,10 @@ const search = async (session: Session, query: string) => {
 
 const searchAddress = async (session: Session, address: string, what: string) => {
   const pathname = `/blockexplorer/address/${address}`;
-  await session.checkConsole();
+  session.checkConsole();
   await search(session, address);
   await session.browser.waitForUrl(what, url => url.pathname.toLowerCase() === pathname.toLowerCase());
-  await session.checkConsole([ADDRESS_SEARCH_NOISE]);
+  session.checkConsole([ADDRESS_SEARCH_NOISE]);
   session.allowOverlayOn(
     pathname,
     new RegExp(`^Console InvalidParamsRpcError.*"method":"eth_getTransactionByHash","params":\\["${address}"\\]`, "i"),
@@ -61,7 +64,7 @@ export const explorer = async (session: Session) => {
     writes = transactions.filter(tx => tx.to?.toLowerCase() === contract.toLowerCase());
     expectEqual(writes.length, session.greetings.length, "the number of transactions sent to YourContract");
 
-    await browser.click({ role: "link", name: "Block Explorer" });
+    await browser.click({ role: "link", name: "Block Explorer", within: FOOTER });
     await browser.waitForUrl("/blockexplorer", url => url.pathname === "/blockexplorer");
     const rows = await waitForRows(session, transactions.length, "transactions in the list");
 
@@ -159,6 +162,7 @@ export const explorer = async (session: Session) => {
     await browser.click({ role: "tab", name: "Logs" });
     const logs = await rpc.logs(contract);
     expectEqual(logs.length, writes.length, "the number of events YourContract emitted");
+    expect(logs.length > 0, "There are no GreetingChange logs to verify");
     await browser.waitFor(
       `${logs.length} GreetingChange logs`,
       textOf,

@@ -1,9 +1,4 @@
-type PullRequest = {
-  number: number;
-  state: string;
-  head: { sha: string; repo: { full_name: string } | null };
-  base: { ref: string };
-};
+type PullRequest = { number: number; state: string; head: { sha: string } };
 type Comment = { id: number; body?: string; user: { login: string } | null };
 
 export type Job = { name: string; conclusion: string | null; run_attempt?: number };
@@ -60,20 +55,6 @@ export class GitHub {
 
   runJobs(runId: number): Promise<Job[]> {
     return this.list<Job>(`/actions/runs/${runId}/jobs?filter=latest`, "jobs");
-  }
-
-  async findPullRequest(
-    headRepository: string,
-    branch: string,
-    sha: string,
-    base: string,
-  ): Promise<number | undefined> {
-    const owner = headRepository.split("/")[0];
-    const head = encodeURIComponent(`${owner}:${branch}`);
-    const pulls = await this.list<PullRequest>(`/pulls?state=open&head=${head}`);
-    return pulls.find(
-      pull => pull.head.sha === sha && pull.head.repo?.full_name === headRepository && pull.base.ref === base,
-    )?.number;
   }
 
   async findComment(pullRequest: number, marker: string): Promise<{ id: number; body: string } | undefined> {

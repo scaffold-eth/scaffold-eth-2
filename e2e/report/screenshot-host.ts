@@ -60,7 +60,12 @@ class Git {
   }
 
   async run(args: string[], stdin?: string): Promise<string> {
-    const { error, stdout, stderr } = await exec("git", args, { env: this.env, cwd: this.dir, stdin });
+    const { error, stdout, stderr } = await exec("git", args, {
+      env: this.env,
+      cwd: this.dir,
+      stdin,
+      timeoutMs: 60_000,
+    });
     if (error) throw new Error(`git ${args[0]} failed: ${stderr.trim() || error.message}`);
     return stdout.trim();
   }
@@ -78,19 +83,22 @@ const readTree = async (git: Git, commit: string): Promise<Tree> => {
 const readManifest = async (git: Git, tree: Tree): Promise<Baseline> => {
   const entry = tree.get(MANIFEST);
   if (!entry) return {};
+  // A failed fetch must throw: an empty baseline here would drop the other flavor's from the manifest.
+  const raw = await git.run(["cat-file", "blob", entry.sha]);
+  let parsed: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(await git.run(["cat-file", "blob", entry.sha])) as Record<string, unknown>;
-    const baseline: Baseline = {};
-    for (const flavor of FLAVORS) {
-      const value = parsed[flavor] as { sha?: unknown; files?: unknown } | undefined;
-      if (typeof value?.sha === "string" && /^[0-9a-f]{40}$/.test(value.sha) && Array.isArray(value.files)) {
-        baseline[flavor] = { sha: value.sha, files: value.files.filter(isScreenshotFile) };
-      }
-    }
-    return baseline;
+    parsed = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return {};
   }
+  const baseline: Baseline = {};
+  for (const flavor of FLAVORS) {
+    const value = parsed?.[flavor] as { sha?: unknown; files?: unknown } | undefined;
+    if (typeof value?.sha === "string" && /^[0-9a-f]{40}$/.test(value.sha) && Array.isArray(value.files)) {
+      baseline[flavor] = { sha: value.sha, files: value.files.filter(isScreenshotFile) };
+    }
+  }
+  return baseline;
 };
 
 const addBlob = async (git: Git, tree: Tree, file: string, content: { path: string } | { text: string }) => {

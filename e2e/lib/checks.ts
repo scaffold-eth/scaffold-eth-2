@@ -31,11 +31,13 @@ export class Recorder {
   readonly metrics: Record<string, number> = {};
   private readonly flavor: Flavor;
   private readonly knownFailures: KnownFailure[];
+  private readonly onUpdate: () => void;
   private readonly startedAt = Date.now();
 
-  constructor(flavor: Flavor, knownFailures = KNOWN_FAILURES) {
+  constructor(flavor: Flavor, knownFailures = KNOWN_FAILURES, onUpdate: () => void = () => undefined) {
     this.flavor = flavor;
     this.knownFailures = knownFailures;
+    this.onUpdate = onUpdate;
   }
 
   private add(result: CheckResult) {
@@ -46,22 +48,29 @@ export class Recorder {
     console.log(
       `  ${mark} ${seconds}s  ${result.id}${result.error ? `\n         ${result.error.split("\n")[0]}` : ""}`,
     );
+    this.onUpdate();
   }
 
   async check(id: string, run: () => Promise<void>, screenshot?: Screenshot): Promise<boolean> {
     const startedAt = Date.now();
+    let thrown: unknown;
+    let failed = false;
     try {
       await run();
+    } catch (error) {
+      failed = true;
+      thrown = error;
+    }
+    if (!failed) {
       this.add({ id, status: "pass", durationMs: Date.now() - startedAt });
       return true;
-    } catch (error) {
-      const message = (error instanceof Error ? error.message : String(error)).slice(0, MAX_ERROR_LENGTH);
-      const durationMs = Date.now() - startedAt;
-      const problems = error instanceof ProblemsError ? error.problems : [];
-      const status = knownFailure(id, problems, this.knownFailures) ? "known" : "fail";
-      this.add({ id, status, durationMs, error: message, ...(await this.capture(status, id, screenshot)) });
-      return status === "known";
     }
+    const message = (thrown instanceof Error ? thrown.message : String(thrown)).slice(0, MAX_ERROR_LENGTH);
+    const durationMs = Date.now() - startedAt;
+    const problems = thrown instanceof ProblemsError ? thrown.problems : [];
+    const status = knownFailure(id, problems, this.knownFailures) ? "known" : "fail";
+    this.add({ id, status, durationMs, error: message, ...(await this.capture(status, id, screenshot)) });
+    return status === "known";
   }
 
   fail(id: string, error: unknown): Promise<boolean> {
@@ -87,6 +96,7 @@ export class Recorder {
   addScreenshot(file: string) {
     if (!isScreenshotFile(file)) throw new Error(`${String(file)} is not a valid screenshot file name`);
     if (!this.screenshots.includes(file)) this.screenshots.push(file);
+    this.onUpdate();
   }
 
   get failed(): CheckResult[] {

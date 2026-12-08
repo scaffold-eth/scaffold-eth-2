@@ -3,7 +3,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { attemptedPorts, cancelAllProcesses, runCommand, startService, stopAllProcesses } from "../lib/processes.ts";
+import {
+  attemptedPorts,
+  cancelAllProcesses,
+  exec,
+  runCommand,
+  startService,
+  stopAllProcesses,
+} from "../lib/processes.ts";
 import { tempDir } from "./fixtures.ts";
 
 const isAlive = (pid: number) => {
@@ -80,4 +87,14 @@ test("cancelling the run kills child and grandchild, and nothing can be started 
   assert.ok(await until(() => !isAlive(pids.child) && !isAlive(pids.grandchild)), "neither process is left");
   await assert.rejects(runCommand("sh", ["-c", "true"], options), /The run was cancelled/);
   assert.throws(() => startService("late", "sh", ["-c", "true"], options), /The run was cancelled/);
+});
+
+test("a command that outruns its timeout is killed and returns an error", async () => {
+  const startedAt = Date.now();
+  const slow = await exec("sleep", ["300"], { timeoutMs: 200 });
+  assert.ok(slow.error, "the timeout is reported as an error");
+  assert.ok(Date.now() - startedAt < 5000, "it did not wait for the command to finish");
+
+  const quick = await exec("sh", ["-c", "echo done"], { timeoutMs: 5000 });
+  assert.deepEqual([quick.error, quick.stdout], [null, "done\n"]);
 });

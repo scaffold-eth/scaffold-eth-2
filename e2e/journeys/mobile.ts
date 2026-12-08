@@ -34,7 +34,7 @@ export const mobile = async (session: Session) => {
   await session.shot("mobile-menu");
 
   await session.check("mobile.burger-navigate", async () => {
-    await browser.click({ role: "link", name: "Debug Contracts" });
+    await browser.click({ role: "link", name: "Debug Contracts", within: HEADER_BEFORE_MAIN });
     await browser.waitForUrl("/debug", url => url.pathname === "/debug");
     await browser.waitForText(["YourContract", "totalCounter"]);
     await session.waitForLoaded();

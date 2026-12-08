@@ -135,12 +135,6 @@ test("every screenshot of both flavors is in one collapsed drawer", () => {
   assert.ok(drawer.includes("<sub>mobile menu</sub>"));
 });
 
-test("a flavor without results is called out, and the other still gets its grid", () => {
-  const comment = renderComment(input({ results: { foundry: results("foundry") } }));
-  assert.equal(line(comment, "| **All checks**"), "| **All checks** | ⚠️ no results | ✅ 3/3 · 1m 01s |");
-  assert.ok(comment.includes("#### Foundry: before and after"));
-});
-
 test("with no results at all the comment still renders the table and the run link", () => {
   const comment = renderComment(input({ results: {} }));
   assert.equal(line(comment, "| **All checks**"), "| **All checks** | ⚠️ no results | ⚠️ no results |");
@@ -274,4 +268,17 @@ test("a conclusion GitHub might add later is never printed as it came", () => {
   const comment = renderComment(input({ results: {}, ...trusted("failure", "<b>new</b>", "failure") }));
   assert.ok(!comment.includes("<b>new</b>"));
   assert.ok(line(comment, "| **All checks**").startsWith("| **All checks** | ❌ job did not pass · no results |"));
+});
+
+test("a pull request comment calls out a flavor without results, and the other still gets its grid", () => {
+  const comment = renderComment(input({ results: { foundry: results("foundry") }, ...trusted("success") }));
+  assert.equal(line(comment, "| **All checks**"), "| **All checks** | ⚠️ no results | ✅ 3/3 · 1m 01s |");
+  assert.ok(comment.includes("#### Foundry: before and after"));
+});
+
+test("a table of one flavor's run shows that flavor only", () => {
+  const comment = renderComment(input({ results: { hardhat: results("hardhat") } }));
+  assert.equal(line(comment, "|  |"), "|  | Hardhat |");
+  assert.equal(line(comment, "| **All checks**"), "| **All checks** | ✅ 3/3 · 1m 01s |");
+  assert.ok(!comment.includes("no results"));
 });

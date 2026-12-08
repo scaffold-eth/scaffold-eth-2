@@ -144,12 +144,11 @@ export type ExecOutput = { error: Error | null; stdout: string; stderr: string }
 export const exec = (
   command: string,
   args: string[],
-  { env, cwd, stdin }: { env?: NodeJS.ProcessEnv; cwd?: string; stdin?: string } = {},
+  { env, cwd, stdin, timeoutMs }: { env?: NodeJS.ProcessEnv; cwd?: string; stdin?: string; timeoutMs?: number } = {},
 ): Promise<ExecOutput> =>
   new Promise((resolve, reject) => {
-    const child = execFile(command, args, { env, cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
-      resolve({ error, stdout, stderr }),
-    );
+    const options = { env, cwd, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 };
+    const child = execFile(command, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
     child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
       if (error.code !== "EPIPE") reject(error);
     });

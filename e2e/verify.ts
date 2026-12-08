@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -87,20 +88,47 @@ try {
   process.exit(2);
 }
 
-const recorder = new Recorder(flavor);
+const writeResults = () => {
+  const results = parseResults(JSON.parse(JSON.stringify(recorder.results())));
+  const target = path.join(outDir, "results.json");
+  const temp = `${target}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(results, null, 2)}\n`);
+  renameSync(temp, target);
+  return results;
+};
+const checkpointResults = () => {
+  try {
+    writeResults();
+  } catch (error) {
+    console.error(`Warning: could not checkpoint results.json: ${(error as Error).message}`);
+  }
+};
+// Written after every check, so a job that crashes or times out still leaves what it verified.
+const recorder: Recorder = new Recorder(flavor, undefined, checkpointResults);
 const rpc = new Rpc(`http://127.0.0.1:${CHAIN_PORT}`);
-const browser = new Browser(`se2-e2e-${flavor}-${process.pid}`, path.join(logDir, "browser.log"));
+const browser = new Browser(path.join(logDir, "browser.log"));
 
 let generatedIn: string | undefined;
+let removingApp: Promise<void> | undefined;
 
 const removeGeneratedApp = () => {
-  if (generatedIn !== undefined && !options.keepApp) rmSync(generatedIn, { recursive: true, force: true });
+  if (generatedIn === undefined || options.keepApp) return Promise.resolve();
+  if (!removingApp) {
+    console.log("Removing generated app...");
+    removingApp = rm(generatedIn, { recursive: true, force: true });
+  }
+  return removingApp;
 };
 
 let interruptedExit: Promise<unknown> | undefined;
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => {
+  process.on(signal, () => {
+    if (interruptedExit) {
+      console.error(`\nSecond ${signal} received, exiting now.`);
+      killAllProcessesNow();
+      process.exit(130);
+    }
     console.error(`\n${signal} received, stopping everything this run started.`);
     interruptedExit = Promise.all([browser.close(), cancelAllProcesses()])
       .then(removeGeneratedApp)
@@ -212,10 +240,9 @@ await recorder.check("lifecycle.teardown", async () => {
   }
 });
 
-removeGeneratedApp();
+await removeGeneratedApp();
 
-const results = parseResults(JSON.parse(JSON.stringify(recorder.results())));
-writeFileSync(path.join(outDir, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
+const results = writeResults();
 
 const commentFile = path.join(options.outRoot, "comment.md");
 writeFileSync(

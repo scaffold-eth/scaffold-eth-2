@@ -1,5 +1,12 @@
 import { expect, expectEqual } from "../lib/checks.ts";
-import { copiedTexts, recordClipboard, textOf, visibleAttributes, visibleTexts } from "../lib/page.ts";
+import {
+  copiedTexts,
+  HEADER_BEFORE_MAIN,
+  recordClipboard,
+  textOf,
+  visibleAttributes,
+  visibleTexts,
+} from "../lib/page.ts";
 import { formatEth4 } from "../lib/rpc.ts";
 import type { Session } from "./session.ts";
 
@@ -7,7 +14,9 @@ const DROPDOWN_ITEMS = ["Copy address", "View QR Code", "View on Block Explorer"
 
 const openDropdown = async (session: Session) => {
   const items = await session.browser.evaluate(visibleTexts, "details[open] li");
-  if (!items.includes("Disconnect")) await session.browser.click({ text: session.shortBurner });
+  if (!items.includes("Disconnect")) {
+    await session.browser.click({ text: session.shortBurner, within: HEADER_BEFORE_MAIN });
+  }
   await session.browser.waitForText(DROPDOWN_ITEMS);
 };
 
@@ -47,14 +56,21 @@ export const wallet = async (session: Session) => {
   await session.check("wallet.view-on-explorer", async () => {
     await openDropdown(session);
     const tabsBefore = await browser.tabCount();
-    await browser.click({ role: "link", name: "View on Block Explorer" });
-    await browser.waitForUrl("the burner's block explorer page", url =>
-      url.pathname.toLowerCase().endsWith(`/blockexplorer/address/${session.burner.toLowerCase()}`),
-    );
-    expectEqual(await browser.tabCount(), tabsBefore + 1, "the number of tabs after opening the link");
-    await browser.waitForText("Balance:");
-    await session.closeTab();
-    await browser.waitForUrl("the home page again", url => url.pathname === "/");
+    try {
+      await browser.click({ role: "link", name: "View on Block Explorer" });
+      await browser.waitForUrl("the burner's block explorer page", url =>
+        url.pathname.toLowerCase().endsWith(`/blockexplorer/address/${session.burner.toLowerCase()}`),
+      );
+      expectEqual(await browser.tabCount(), tabsBefore + 1, "the number of tabs after opening the link");
+      await browser.waitForText("Balance:");
+      await session.closeTab();
+      await browser.waitForUrl("the home page again", url => url.pathname === "/");
+    } finally {
+      // Otherwise a failure above leaves the later wallet checks running in the explorer tab.
+      if ((await browser.tabCount().catch(() => tabsBefore)) > tabsBefore) {
+        await session.closeTab().catch(() => undefined);
+      }
+    }
   });
 
   await session.check("wallet.reveal-private-key", async () => {

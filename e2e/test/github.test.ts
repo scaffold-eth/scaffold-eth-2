@@ -25,13 +25,6 @@ const fakeApi = (routes: Record<string, unknown[]>) => {
   return { calls, github: new GitHub("owner/repo", "token", request) };
 };
 
-const pull = (number: number, sha: string, repo: string | null, base = "main") => ({
-  number,
-  state: "open",
-  head: { sha, repo: repo === null ? null : { full_name: repo } },
-  base: { ref: base },
-});
-
 const writes = (calls: Call[]) => calls.filter(call => call.method !== "GET");
 
 test("a comment by someone else that copies the marker is never edited", async () => {
@@ -51,34 +44,6 @@ test("the sticky comment is found beyond the first page of comments", async () =
   const { calls, github } = fakeApi({ "/issues/7/comments": comments });
   await github.upsertComment(7, "<!-- marker -->", "new");
   assert.equal(writes(calls)[0].url, "https://api.github.com/repos/owner/repo/issues/comments/140");
-});
-
-test("a run is matched to the open pull request with the same head repository, branch and commit", async () => {
-  const { calls, github } = fakeApi({
-    "/pulls": [pull(3, "old", "eve/repo"), pull(4, "sha", "eve/repo", "release"), pull(5, "sha", "eve/repo")],
-  });
-  assert.equal(await github.findPullRequest("eve/repo", "patch-1", "sha", "main"), 5);
-  assert.ok(calls[0].url.includes(`head=${encodeURIComponent("eve:patch-1")}`), calls[0].url);
-});
-
-test("no pull request is matched when the commit, the repository or the base differs", async () => {
-  const { github } = fakeApi({
-    "/pulls": [
-      pull(3, "other", "eve/repo"),
-      pull(4, "sha", "mallory/repo"),
-      pull(5, "sha", null),
-      pull(6, "sha", "eve/repo", "dev"),
-    ],
-  });
-  assert.equal(await github.findPullRequest("eve/repo", "patch-1", "sha", "main"), undefined);
-});
-
-test("a branch name is sent as data, whatever it contains", async () => {
-  const { calls, github } = fakeApi({ "/pulls": [] });
-  await github.findPullRequest("eve/repo", "x&state=all&head=owner:main#", "sha", "main");
-  const { searchParams } = new URL(calls[0].url);
-  assert.equal(searchParams.get("head"), "eve:x&state=all&head=owner:main#");
-  assert.equal(searchParams.get("state"), "open");
 });
 
 test("the jobs of a run are read with their conclusions, across pages, for the latest attempt only", async () => {
