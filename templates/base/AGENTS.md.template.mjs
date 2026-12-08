@@ -212,9 +212,7 @@ import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 ### Creating Pages
 
 \`\`\`tsx
-import type { NextPage } from "next";
-
-const Home: NextPage = () => {
+const Home = () => {
   return <div>Home</div>;
 };
 
