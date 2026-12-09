@@ -28,6 +28,7 @@ export const theme = async (session: Session) => {
   await session.check("theme.dark-persists", async () => {
     await browser.reload();
     await waitForTheme(session, "dark", "after a reload");
+    await session.waitForLoaded();
   });
 
   await session.check("theme.light", async () => {

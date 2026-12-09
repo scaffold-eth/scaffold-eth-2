@@ -112,6 +112,7 @@ export const explorer = async (session: Session) => {
 
   await session.check("explorer.contract-page", async () => {
     await browser.open(session.url("/blockexplorer"));
+    await waitForRows(session, transactions.length, "transactions in the list");
     await searchAddress(session, contract, "the contract's page");
     await browser.waitFor(
       "the four contract tabs",
@@ -174,6 +175,7 @@ export const explorer = async (session: Session) => {
 
   await session.check("explorer.account-page", async () => {
     await browser.open(session.url("/blockexplorer"));
+    await waitForRows(session, transactions.length, "transactions in the list");
     await searchAddress(session, session.burner, "the burner's page");
     const balance = formatEth4(await rpc.balance(session.burner));
     await browser.waitFor(`the balance ${balance} ETH`, textOf, ["main"], text =>
