@@ -9,6 +9,11 @@
   "main": "dist/cli.js",
   "type": "module",
   "bin": "bin/create-dapp-se2.js",
+  "files": [
+    "bin",
+    "dist",
+    "templates"
+  ],
   "scripts": {
     "build": "rollup -c rollup.config.js",
     "build:dev": "yarn build && rollup -c src/dev/rollup.config.js",
@@ -17,8 +22,9 @@
     "cli": "node bin/create-dapp-se2.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "type-check": "tsc --noEmit",
+    "test": "node --test \"e2e/test/*.test.ts\"",
+    "type-check": "tsc --noEmit && tsc --project e2e",
+    "verify:e2e": "node e2e/verify.js",
     "changeset:release": "yarn build && changeset publish"
   },
   "keywords": [
@@ -44,6 +50,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
     "lefthook": "^2.1.8",
+    "playwright-core": "1.65.1",
     "prettier": "^3.8.3",
     "rollup": "^4.60.4",
     "rollup-plugin-auto-external": "^2.0.0",

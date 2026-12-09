@@ -1,0 +1,274 @@
+name: E2E Verification
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A group keeps one pending run only, so runs outside pull requests get a group each and are never dropped.
+concurrency:
+  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A path filter on the trigger would leave the required check pending forever, so this job decides instead.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      verify: ${{ steps.filter.outputs.verify }}
+    steps:
+      - name: Check changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          app_affecting_paths='^(templates/|src/|bin/|e2e/|\.yarn/|\.yarnrc\.yml$|package\.json$|yarn\.lock$|rollup\.config\.js$|tsconfig\.json$|\.github/workflows/e2e\.yml$)'
+          old_and_new_names='[.filename, (.previous_filename // "")] | @tsv'
+
+          decide() {
+            echo "verify=$1" >> "$GITHUB_OUTPUT"
+            echo "verify=$1 ($2)"
+            exit 0
+          }
+
+          case "$EVENT" in
+            workflow_dispatch)
+              decide true "started by hand"
+              ;;
+            pull_request)
+              listing=$(gh api --paginate "repos/$REPOSITORY/pulls/$PULL_REQUEST/files?per_page=100" --jq ".[] | $old_and_new_names") ||
+                decide true "could not list the changed files"
+              # GitHub lists at most 3000 files of a pull request.
+              if [[ $(grep -c . <<< "$listing") -ge 3000 ]]; then
+                decide true "very large pull request"
+              fi
+              ;;
+            push)
+              listing=$(gh api "repos/$REPOSITORY/compare/$BEFORE...$AFTER" --jq ".files[] | $old_and_new_names") ||
+                decide true "could not list the changed files"
+              # GitHub's compare API lists at most 300 files.
+              if [[ $(grep -c . <<< "$listing") -ge 300 ]]; then
+                decide true "large push"
+              fi
+              ;;
+          esac
+
+          files=$(tr '\t' '\n' <<< "$listing" | sed '/^$/d')
+          if grep -qE "$app_affecting_paths" <<< "$files"; then
+            decide true "app, template, CLI or verification files changed"
+          fi
+          decide false "no file that affects a generated app changed"
+
+  verify:
+    name: Verify (${{ matrix.flavor }})
+    needs: changes
+    if: needs.changes.outputs.verify == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [hardhat, foundry]
+    env:
+      FOUNDRY_VERSION: v1.4.0
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Read cache keys
+        id: keys
+        run: |
+          echo "browser=$(node -p "require('./package.json').devDependencies['playwright-core']")" >> "$GITHUB_OUTPUT"
+          # The generated app has no lockfile, so the Yarn cache rolls weekly to pick up new package versions.
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Yarn packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
+          restore-keys: |
+            e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
+            e2e-yarn-${{ matrix.flavor }}-
+
+      - name: Cache Solidity compilers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/hardhat-nodejs
+            ~/.svm
+            ~/.local/share/svm
+          key: e2e-solc-${{ matrix.flavor }}-${{ hashFiles('templates/solidity-frameworks/**', 'templates/example-contracts/**') }}
+          restore-keys: |
+            e2e-solc-${{ matrix.flavor }}-
+
+      # Each playwright-core version pins one Chromium build, so its version is the whole key.
+      - name: Cache browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: e2e-browser-${{ runner.os }}-${{ steps.keys.outputs.browser }}
+
+      # The Foundry installer links some binaries in ~/.foundry/bin into versions/.
+      - name: Cache Foundry
+        if: matrix.flavor == 'foundry'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.foundry/bin
+            ~/.foundry/versions
+          key: e2e-foundry-${{ runner.os }}-${{ env.FOUNDRY_VERSION }}
+
+      - name: Use cached Foundry
+        id: foundry
+        if: matrix.flavor == 'foundry'
+        run: |
+          if "$HOME/.foundry/bin/forge" --version && "$HOME/.foundry/bin/anvil" --version; then
+            echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Foundry
+        if: matrix.flavor == 'foundry' && steps.foundry.outputs.usable != 'true'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+          # The action caches forked-network RPC responses, which this suite never makes.
+          cache: false
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # e2e/lib/browser.ts launches full Chromium, so Chrome Headless Shell is not installed.
+      # Skips the browser download on a cache hit while always installing the same OS libraries and fonts.
+      - name: Install browser and its system dependencies
+        run: yarn playwright-core install --with-deps chromium --no-shell
+
+      # Shorter than the job timeout so a hung run fails this step and still leaves time to upload partial results.
+      - name: Verify
+        timeout-minutes: 15
+        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --out e2e-out --keep-app
+
+      - name: Summarize
+        if: always()
+        run: |
+          if [[ -f e2e-out/comment.md ]]; then
+            awk '/^\|/ { table = 1 } table && !/^\|/ { exit } table' e2e-out/comment.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.flavor }}
+          path: |
+            e2e-out/${{ matrix.flavor }}/results.json
+            e2e-out/${{ matrix.flavor }}/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-${{ matrix.flavor }}
+          path: e2e-out/${{ matrix.flavor }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Fork pull requests get a read-only token, so only same-repository runs publish screenshots and comment.
+  report:
+    name: Publish screenshots and comment
+    needs: [changes, verify]
+    if: >-
+      always() && !cancelled() && needs.changes.outputs.verify == 'true' &&
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # list the jobs of this run
+      contents: write # push the ci-screenshots branch
+      pull-requests: write # create or update the comment
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: e2e
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Download Hardhat results (absent when its job crashed)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-hardhat
+          path: ${{ runner.temp }}/e2e-artifacts/e2e-hardhat
+
+      - name: Download Foundry results (absent when its job crashed)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-foundry
+          path: ${{ runner.temp }}/e2e-artifacts/e2e-foundry
+
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACTS_DIR: ${{ runner.temp }}/e2e-artifacts
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_EVENT: ${{ github.event_name }}
+          RUN_CONCLUSION: ${{ needs.verify.result }}
+          RUN_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          RUN_BRANCH: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          RUN_HEAD_REPOSITORY: ${{ github.event_name == 'push' && github.repository || github.event.pull_request.head.repo.full_name }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: node e2e/report/main.ts
+
+  required:
+    name: E2E
+    needs: [changes, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          echo "changes: $CHANGES, verify: $VERIFY"
+          [[ "$CHANGES" == "success" ]] && [[ "$VERIFY" == "success" || "$VERIFY" == "skipped" ]]

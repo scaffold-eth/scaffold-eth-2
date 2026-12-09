@@ -11,3 +11,6 @@ templates
 
 # External extensions development folder
 externalExtensions
+
+# Output of `yarn verify:e2e`
+e2e-out

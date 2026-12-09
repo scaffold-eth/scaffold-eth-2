@@ -1727,6 +1727,7 @@ __metadata:
     listr2: "npm:^10.2.1"
     merge-packages: "npm:^0.1.6"
     ncp: "npm:^2.0.0"
+    playwright-core: "npm:1.65.1"
     prettier: "npm:^3.8.3"
     rollup: "npm:^4.60.4"
     rollup-plugin-auto-external: "npm:^2.0.0"
@@ -3828,6 +3829,15 @@ __metadata:
   version: 4.0.1
   resolution: "pify@npm:4.0.1"
   checksum: 10/8b97cbf9dc6d4c1320cc238a2db0fc67547f9dc77011729ff353faf34f1936ea1a4d7f3c63b2f4980b253be77bcc72ea1e9e76ee3fd53cce2aafb6a8854d07ec
+  languageName: node
+  linkType: hard
+
+"playwright-core@npm:1.65.1":
+  version: 1.65.1
+  resolution: "playwright-core@npm:1.65.1"
+  bin:
+    playwright-core: cli.js
+  checksum: 10/aa79963cd789367a2ad882cce60e74dd5006129651da8395106b8b1c1a718b95565501943dd35c9d71944698d4afd122f59a0a930635b634841a0b38fe66255d
   languageName: node
   linkType: hard
 

@@ -35,3 +35,6 @@ jobs:
 
       - name: Run type-check
         run: yarn type-check
+
+      - name: Run tests
+        run: yarn test
