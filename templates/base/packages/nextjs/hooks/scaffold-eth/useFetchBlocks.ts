@@ -107,6 +107,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
     [key: string]: TransactionReceipt;
   }>({});
   const [currentPage, setCurrentPage] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   const matchesAddressFilter = useCallback(
@@ -147,6 +148,8 @@ export const useFetchBlocks = (addressFilter?: Address) => {
       setTransactionReceipts(prevReceipts => ({ ...prevReceipts, ...Object.assign({}, ...txReceipts) }));
     } catch (err) {
       setError(err instanceof Error ? err : new Error("An error occurred."));
+    } finally {
+      setIsLoading(false);
     }
   }, [currentPage, matchesAddressFilter]);
 
@@ -231,6 +234,7 @@ export const useFetchBlocks = (addressFilter?: Address) => {
     currentPage,
     hasNextPage,
     setCurrentPage,
+    isLoading,
     error,
   };
 };

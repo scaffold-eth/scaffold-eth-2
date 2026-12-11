@@ -19,7 +19,8 @@ export const ContractUI = ({ contractName }: ContractUIProps) => {
 
   if (deployedContractLoading) {
     return (
-      <div className="mt-14">
+      // Fills the screen, so the content below doesn't jump when the contract appears
+      <div className="mt-14 min-h-screen">
         <span className="loading loading-spinner loading-lg"></span>
       </div>
     );

@@ -15,13 +15,16 @@ const SET_GREETING_FORM = 'div:has(> p:text-is("setGreeting"))';
 const shownValue = (pageText: string, variable: string): string | undefined =>
   new RegExp(`(?:^|\\n)${variable}\\s*\\n\\s*([^\\n]+)`).exec(pageText)?.[1].trim();
 
+// Each variable loads on its own, and an empty one reads as the name of the next, so all three are awaited together.
 const waitForContractState = (session: Session, greeting: string, totalCounter: number) =>
   session.browser.waitFor(
-    `greeting "${greeting}" and totalCounter ${totalCounter} on the contract card`,
+    `greeting "${greeting}", premium false and totalCounter ${totalCounter} on the contract card`,
     textOf,
     ["main"],
     text =>
-      shownValue(text, "greeting") === `"${greeting}"` && shownValue(text, "totalCounter") === String(totalCounter),
+      shownValue(text, "greeting") === `"${greeting}"` &&
+      shownValue(text, "premium") === "false" &&
+      shownValue(text, "totalCounter") === String(totalCounter),
   );
 
 export const debug = async (session: Session) => {
@@ -36,7 +39,6 @@ export const debug = async (session: Session) => {
       text.toLowerCase().includes(shorten(contract).toLowerCase()),
       `The contract card does not show the deployed address ${shorten(contract)}`,
     );
-    expectEqual(shownValue(text, "premium"), "false", "premium on the contract card");
   });
 
   for (const [index, greeting] of NEW_GREETINGS.entries()) {
