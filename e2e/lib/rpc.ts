@@ -1,3 +1,5 @@
+import { waitUntilReady } from "./processes.ts";
+
 export type Hex = `0x${string}`;
 
 export type RpcTransaction = { hash: Hex; from: Hex; to: Hex | null; input: Hex };
@@ -76,5 +78,11 @@ export class Rpc {
     for (let sent = 0; sent < missing; sent++) {
       await this.call("eth_sendTransaction", [{ from: DEV_ACCOUNT, to: SECOND_DEV_ACCOUNT, value: "0x1" }]);
     }
+    // anvil answers eth_sendTransaction before it mines the transaction.
+    await waitUntilReady(
+      `${total} transactions were mined`,
+      async () => (await this.transactionsNewestFirst()).length >= total,
+      { timeoutMs: 10_000 },
+    );
   }
 }
