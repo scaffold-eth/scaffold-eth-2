@@ -14,4 +14,5 @@ type TransactionReceipts = {
 export type TransactionsTableProps = {
   blocks: Block[];
   transactionReceipts: TransactionReceipts;
+  isLoading?: boolean;
 };

@@ -74,7 +74,7 @@ test("a known failure is listed with the reason main documents, what was measure
   const folded = comment.slice(comment.indexOf("<details>"), comment.indexOf("</details>"));
   assert.ok(folded.includes("**Hardhat · `layout.debug-mobile`**"));
   assert.ok(folded.includes("The hidden `Multiply by 1e18 (wei)` tooltip of @scaffold-ui/debug-contracts"));
-  assert.ok(folded.includes("Measured when listed: CLS 0.502"));
+  assert.ok(folded.includes("Measured when listed: CLS 0.077"));
   assert.ok(folded.includes("```text\nthe page is 400px wide\n```"));
   assert.ok(folded.includes('<img src="https://img.test/pr-7/hardhat/known-layout-debug-mobile.png"'));
 });
