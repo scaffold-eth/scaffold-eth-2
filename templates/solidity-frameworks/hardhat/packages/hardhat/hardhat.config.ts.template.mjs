@@ -130,9 +130,11 @@ import HardhatDeploy from "hardhat-deploy";
 import generateTsAbis from "./scripts/generateTsAbis.js";
 ${preContent[0] || ''}
 
-// Live networks sign with SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY from Hardhat's encrypted keystore
+// Live networks sign with this key from Hardhat's encrypted keystore
 // (\`yarn generate\` or \`yarn account:import\`), or the same-named env var in CI.
-const deployerPrivateKey = configVariable("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY");
+// Change this name to use a separate deployer key for this project.
+export const deployerKeyName = "SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY";
+const deployerPrivateKey = configVariable(deployerKeyName);
 
 // If not set, it uses ours Alchemy's default API key.
 // You can get your own at https://dashboard.alchemyapi.io
@@ -148,9 +150,10 @@ const deployTasks = [
         await runSuper(args);
       } catch (error) {
         const err = error as { number?: number; message?: string };
-        if (err?.number === 7 && err.message?.includes("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY")) {
+        // HHE7: Configuration Variable not found
+        if (err?.number === 7 && err.message?.includes(deployerKeyName)) {
           console.error(
-            '\\n🚫 No deployer account found ("SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY").\\n\\n' +
+            \`\\n🚫 No deployer account found ("\${deployerKeyName}").\\n\\n\` +
               "Next steps:\\n" +
               "  - Generate a new account: yarn generate\\n" +
               "  - Import an existing private key: yarn account:import\\n",

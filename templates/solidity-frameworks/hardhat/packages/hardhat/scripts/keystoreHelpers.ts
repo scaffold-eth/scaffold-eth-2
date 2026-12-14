@@ -2,8 +2,9 @@ import "dotenv/config";
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { configVariable } from "hardhat/config";
+import { deployerKeyName } from "../hardhat.config.js";
 
-export const DEPLOYER_KEY = "SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY";
+export const DEPLOYER_KEY = deployerKeyName;
 
 /** Parses `--help` and (for write commands) `--force`. */
 export const parseKeystoreArgs = (usage: string, { write = false }: { write?: boolean } = {}) => {
@@ -75,7 +76,7 @@ export const assertKeyCanBeWritten = async (force: boolean, command: string) => 
         "Next steps:\n" +
         "  - Use it as-is: run `yarn account` to view its address and balances\n" +
         `  - Replace it (affects all projects using this key): run \`${command} --force\`\n` +
-        '  - Use a separate key for this project: change `configVariable("...")` in `packages/hardhat/hardhat.config.ts`',
+        "  - Use a separate key for this project: change `deployerKeyName` in `packages/hardhat/hardhat.config.ts`",
     );
     process.exitCode = 1;
     return false;
@@ -83,7 +84,8 @@ export const assertKeyCanBeWritten = async (force: boolean, command: string) => 
 
   if (existsInProd && force) {
     console.warn(
-      `⚠️ Overwriting existing key "${DEPLOYER_KEY}" in Hardhat's keystore (affects all projects using this key).\n`,
+      `⚠️ Overwriting existing key "${DEPLOYER_KEY}" in Hardhat's keystore (affects all projects using this key).\n` +
+        "   Run `yarn account:reveal-pk` first if you need to back it up, or press Ctrl+C to cancel.\n",
     );
   }
 
@@ -112,6 +114,10 @@ export const setKeystoreSecret = async (secret: string, force: boolean) => {
 
   try {
     await hre.tasks.getTask(["keystore", "set"]).run({ key: DEPLOYER_KEY, dev: false, force });
+  } catch (error) {
+    console.error(`\n❌ ${(error as Error).message}`);
+    process.exitCode = 1;
+    return false;
   } finally {
     active = false;
   }
