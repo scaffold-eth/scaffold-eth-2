@@ -35,6 +35,32 @@ jobs:
         with:
           node-version: lts/*
 
+      - name: Read cache keys
+        id: keys
+        run: |
+          case "${{ matrix.config }}" in
+            hardhat*) framework=hardhat ;;
+            foundry*) framework=foundry ;;
+            *) framework=none ;;
+          esac
+          {
+            echo "framework=$framework"
+            echo "month=$(date -u +%Y-%m)"
+            echo "week=$(date -u +%G-%V)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Shares Yarn's global package archive cache by framework with E2E while still running an unlocked install every run.
+      # Only push runs on the three base configs save, avoiding PR cache bloat and matrix write races.
+      - name: Restore Yarn packages
+        id: yarn-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
+          restore-keys: |
+            yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
+            yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-
+
       - name: Install Dependencies
         run: yarn
 
@@ -128,3 +154,14 @@ jobs:
       - name: Check types nextjs package
         working-directory: new_project_${{ matrix.config }}
         run: yarn next:check-types
+
+      - name: Save Yarn packages
+        if: >-
+          github.event_name == 'push' &&
+          steps.yarn-cache.outputs.cache-hit != 'true' &&
+          (matrix.config == 'hardhat' || matrix.config == 'foundry' || matrix.config == 'no_solidity_framework')
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}

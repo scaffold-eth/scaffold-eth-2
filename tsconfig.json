@@ -9,5 +9,5 @@
     "moduleResolution": "node",
     "resolveJsonModule": true
   },
-  "exclude": ["node_modules", "templates", "externalExtensions", "**/*.test.ts"]
+  "exclude": ["node_modules", "templates", "externalExtensions", "e2e", "**/*.test.ts"]
 }

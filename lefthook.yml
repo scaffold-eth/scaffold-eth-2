@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   commands:
     type-check:
-      glob: "src/**/*.ts"
+      glob: "{src,e2e}/**/*.ts"
       run: yarn type-check
     lint:
       glob: "*.{js,ts,md}"

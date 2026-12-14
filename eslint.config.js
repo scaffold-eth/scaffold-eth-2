@@ -10,7 +10,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: "./tsconfig.json",
+        project: ["./tsconfig.json", "./e2e/tsconfig.json"],
       },
     },
     rules: {
@@ -26,7 +26,14 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    ignores: [".changeset", ".yarn", "bin", "dist", "templates", "externalExtensions"],
+    // node:test registers a test by calling `test()`, whose returned promise is not meant to be awaited.
+    files: ["e2e/test/**"],
+    rules: {
+      "@typescript-eslint/no-floating-promises": "off",
+    },
+  },
+  {
+    ignores: [".changeset", ".yarn", "bin", "dist", "templates", "externalExtensions", "e2e-out"],
   },
   eslintPluginPrettierRecommended,
   {
