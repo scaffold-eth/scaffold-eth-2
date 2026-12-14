@@ -1,10 +1,17 @@
 import { stringify, withDefaults, deepMerge } from '../../../utils.js'
 
 const defaultConfig = {
-  reactStrictMode: true,
   devIndicators: false,
   typescript: {
     ignoreBuildErrors: '$$process.env.NEXT_PUBLIC_IGNORE_BUILD_ERROR === "true"$$',
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
   },
 }
 
@@ -29,7 +36,7 @@ if (isIpfs) {
 
 ${postConfigContent[0] || ''}
 
-module.exports = ${finalNextConfigName[0]};`
+export default ${finalNextConfigName[0]};`
 }
 
 export default withDefaults(contents, {

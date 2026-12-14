@@ -21,8 +21,6 @@ This skill covers x402 v2 (`@x402/*` packages) in SE-2's Next.js app. Older exam
 yarn workspace @se-2/nextjs add @x402/core @x402/evm @x402/next @x402/paywall
 ```
 
-**Check the `next` peer dependency.** `@x402/next` releases often require a newer Next.js than the project's. If yarn warns about an unmet `next` peer, either upgrade `next` in `packages/nextjs`, or find the newest release whose range fits (`npm view @x402/next@<version> peerDependencies`) and install every `@x402/*` package at that same version.
-
 Add to `packages/nextjs/.env.local` (and the keys, without values, to `.env.example`). They're read only on the server, so no `NEXT_PUBLIC_` prefix:
 
 ```env
