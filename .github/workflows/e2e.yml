@@ -81,7 +81,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.verify == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -103,18 +103,21 @@ jobs:
       - name: Read cache keys
         id: keys
         run: |
-          echo "browser=$(node -p "require('./package.json').devDependencies['playwright-core']")" >> "$GITHUB_OUTPUT"
-          # The generated app has no lockfile, so the Yarn cache rolls weekly to pick up new package versions.
-          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+          {
+            echo "browser=$(node -p "require('./package.json').devDependencies['playwright-core']")"
+            # The generated app has no lockfile, so caches roll weekly and the Berry fallback chain resets monthly.
+            echo "month=$(date -u +%Y-%m)"
+            echo "week=$(date -u +%G-%V)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Cache Yarn packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.yarn/berry/cache
-          key: e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
+          key: yarn-berry-${{ matrix.flavor }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
           restore-keys: |
-            e2e-yarn-${{ matrix.flavor }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
-            e2e-yarn-${{ matrix.flavor }}-
+            yarn-berry-${{ matrix.flavor }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
+            yarn-berry-${{ matrix.flavor }}-${{ steps.keys.outputs.month }}-
 
       - name: Cache Solidity compilers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -171,10 +174,90 @@ jobs:
       - name: Install browser and its system dependencies
         run: yarn playwright-core install --with-deps chromium --no-shell
 
-      # Shorter than the job timeout so a hung run fails this step and still leaves time to upload partial results.
+      - name: Build CLI
+        timeout-minutes: 3
+        run: |
+          mkdir -p e2e-setup-logs
+          yarn build 2>&1 | tee e2e-setup-logs/cli-build.log
+
+      # Lint Instances runs a fresh unlocked yarn install on every PR; E2E caches the generated app's node_modules.
+      - name: Scaffold app
+        id: scaffold
+        timeout-minutes: 5
+        env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: user.name
+          GIT_CONFIG_VALUE_0: SE-2 E2E
+          GIT_CONFIG_KEY_1: user.email
+          GIT_CONFIG_VALUE_1: e2e@example.com
+        run: |
+          shopt -s inherit_errexit nullglob
+          export LC_ALL=C
+          mkdir -p e2e-setup-logs
+          app_dir="${{ runner.temp }}/se2-e2e-${{ matrix.flavor }}"
+          rm -rf "$app_dir"
+          node bin/create-dapp-se2.js "$app_dir" --solidity-framework "${{ matrix.flavor }}" --skip-install 2>&1 | tee e2e-setup-logs/scaffold.log
+          deps_hash=$(
+            {
+              printf 'image=%s\nnode=%s\n' "${ImageOS:-${{ runner.os }}}" "$(node -p "process.versions.node.split('.')[0]")"
+              (
+                cd "$app_dir"
+                files=(package.json yarn.lock .yarnrc.yml .yarn/releases/* .yarn/patches/* .yarn/plugins/* packages/*/package.json)
+                sha256sum "${files[@]}"
+              )
+            } | sha256sum | awk '{print $1}'
+          )
+          echo "app_dir=$app_dir" >> "$GITHUB_OUTPUT"
+          echo "deps_hash=$deps_hash" >> "$GITHUB_OUTPUT"
+
+      # Exact match only: any manifest, lockfile, Yarn, runner image, Node major, or weekly change runs a fresh install.
+      - name: Restore generated app dependencies
+        id: app-deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.scaffold.outputs.app_dir }}/yarn.lock
+            ${{ steps.scaffold.outputs.app_dir }}/.yarn/install-state.gz
+            ${{ steps.scaffold.outputs.app_dir }}/node_modules
+            ${{ steps.scaffold.outputs.app_dir }}/packages/nextjs/node_modules
+            ${{ steps.scaffold.outputs.app_dir }}/packages/${{ matrix.flavor }}/node_modules
+          key: e2e-app-deps-${{ runner.os }}-${{ matrix.flavor }}-${{ steps.scaffold.outputs.deps_hash }}-${{ steps.keys.outputs.week }}
+
+      - name: Install generated app dependencies
+        if: steps.app-deps.outputs.cache-hit != 'true'
+        timeout-minutes: 8
+        working-directory: ${{ steps.scaffold.outputs.app_dir }}
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+          LOG_FILE: ${{ github.workspace }}/e2e-setup-logs/install.log
+        run: yarn install 2>&1 | tee "$LOG_FILE"
+
+      # Saved immediately after a clean install so nothing written during Verify can enter the cache.
+      - name: Save generated app dependencies
+        if: steps.app-deps.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.scaffold.outputs.app_dir }}/yarn.lock
+            ${{ steps.scaffold.outputs.app_dir }}/.yarn/install-state.gz
+            ${{ steps.scaffold.outputs.app_dir }}/node_modules
+            ${{ steps.scaffold.outputs.app_dir }}/packages/nextjs/node_modules
+            ${{ steps.scaffold.outputs.app_dir }}/packages/${{ matrix.flavor }}/node_modules
+          key: e2e-app-deps-${{ runner.os }}-${{ matrix.flavor }}-${{ steps.scaffold.outputs.deps_hash }}-${{ steps.keys.outputs.week }}
+
+      # --skip-install skips prettierFormat (and on cache hits root husky postinstall, which E2E does not need).
+      - name: Format generated app
+        timeout-minutes: 3
+        working-directory: ${{ steps.scaffold.outputs.app_dir }}
+        env:
+          LOG_FILE: ${{ github.workspace }}/e2e-setup-logs/format.log
+        run: yarn format 2>&1 | tee "$LOG_FILE"
+
+      # Shorter than the remaining job budget so a hung run fails this step and still uploads partial results.
       - name: Verify
-        timeout-minutes: 15
-        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --out e2e-out --keep-app
+        timeout-minutes: 10
+        run: yarn verify:e2e --flavor ${{ matrix.flavor }} --app-dir "${{ steps.scaffold.outputs.app_dir }}" --out e2e-out
 
       - name: Summarize
         if: always()
@@ -199,7 +282,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-logs-${{ matrix.flavor }}
-          path: e2e-out/${{ matrix.flavor }}/logs
+          path: |
+            e2e-out/${{ matrix.flavor }}/logs
+            e2e-setup-logs
           if-no-files-found: ignore
           retention-days: 7
 
