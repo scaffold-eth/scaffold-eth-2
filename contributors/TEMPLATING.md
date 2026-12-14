@@ -106,7 +106,7 @@ All Args files should be named as \`{original-name.with-extension}.args.mjs\`. T
 
 Note how the extension is `.mjs`, due to the same reasons we needed to use it for template files. Read more about [.mjs extension](#mjs-extension).
 
-Important to note here that the relative path of the Template and Args files **must** be the same. Otherwise the Args file content won't be used. By relative path I mean the path relative to the `base/` path or the `extensions/{extension-name}/` paths. An example:
+Important to note here that the relative path of the Template and Args files **must** be the same. Otherwise the Args file content won't be used. By relative path I mean the path relative to the `base/` path, the `solidity-frameworks/{framework}/` paths or the `extension/` folder of an external extension. An example:
 
 ```
 create-dapp-example/
@@ -118,8 +118,8 @@ create-dapp-example/
 │  │  │  ├─ template-at-folder.md.template.mjs
 │  │  ├─ template-at-root.md.template.mjs
 │  │
-│  ├─ extensions/
-│  │  ├─ foo/
+│  ├─ solidity-frameworks/
+│  │  ├─ hardhat/
 │  │  │  ├─ some-folder/
 │  │  │  │  ├─ template-at-root.md.args.mjs <-- won't work!
 │  │  │  │  ├─ template-at-folder.md.args.mjs
