@@ -153,7 +153,7 @@ const deployTasks = [
         // HHE7: Configuration Variable not found
         if (err?.number === 7 && err.message?.includes(deployerKeyName)) {
           console.error(
-            \`\\n🚫 No deployer account found ("\${deployerKeyName}").\\n\\n\` +
+            \`\\n🚫 No deployer account found in Hardhat's keystore ("\${deployerKeyName}").\\n\\n\` +
               "Next steps:\\n" +
               "  - Generate a new account: yarn generate\\n" +
               "  - Import an existing private key: yarn account:import\\n",

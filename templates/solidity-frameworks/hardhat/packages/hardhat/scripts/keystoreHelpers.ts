@@ -38,15 +38,17 @@ Stores and reads "${DEPLOYER_KEY}" in Hardhat's global encrypted keystore.`);
 // Loaded lazily: hardhat.config.ts may be loaded by hardhat when this helper runs.
 export const getHre = async () => (await import("hardhat")).default;
 
-const listPlaintextKeyNames = (filePath: string): string[] => {
+const readPlaintextKeyNames = (filePath: string): string[] | null => {
   if (!existsSync(filePath)) return [];
   try {
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as { secrets?: Record<string, unknown> };
     return Object.keys(parsed.secrets ?? {});
   } catch {
-    return [];
+    return null;
   }
 };
+
+const listPlaintextKeyNames = (filePath: string): string[] => readPlaintextKeyNames(filePath) ?? [];
 
 /**
  * Checks Hardhat's plaintext keystore indexes before prompting for a private key or password:
@@ -135,17 +137,42 @@ export const setKeystoreSecret = async (secret: string, force: boolean) => {
 
 export type KeySource = "env" | "dev" | "prod";
 
+export const formatKeySource = (source: KeySource) =>
+  source === "env"
+    ? `env var "${DEPLOYER_KEY}"`
+    : `Hardhat ${source === "dev" ? "development" : "production"} keystore ("${DEPLOYER_KEY}")`;
+
 /**
  * Resolves `DEPLOYER_KEY` with the same precedence as Hardhat's `configVariable`:
  * env var first, then the development keystore, then the production keystore (prompts once).
+ * Announces which keystore is being used before prompting for a password.
  */
 export const readDeployerKey = async (): Promise<{ privateKey: string; source: KeySource }> => {
   const envValue = process.env[DEPLOYER_KEY];
-  if (envValue !== undefined) return { privateKey: envValue, source: "env" };
+  if (envValue !== undefined) {
+    console.log(`Keystore: ${formatKeySource("env")}`);
+    return { privateKey: envValue, source: "env" };
+  }
 
   const hre = await getHre();
-  const keystoreConfig = (hre.config as { keystore?: { devFilePath: string } }).keystore;
-  const inDev = Boolean(keystoreConfig && listPlaintextKeyNames(keystoreConfig.devFilePath).includes(DEPLOYER_KEY));
+  const keystoreConfig = (hre.config as { keystore?: { filePath: string; devFilePath: string } }).keystore;
+  const devKeys = keystoreConfig ? readPlaintextKeyNames(keystoreConfig.devFilePath) : null;
+  const prodKeys = keystoreConfig ? readPlaintextKeyNames(keystoreConfig.filePath) : null;
+  const inDev = Boolean(devKeys?.includes(DEPLOYER_KEY));
+  const inProd = Boolean(prodKeys?.includes(DEPLOYER_KEY));
+
+  if (!inDev && !inProd && devKeys !== null && prodKeys !== null) {
+    console.error(
+      `🚫 No deployer account found in Hardhat's keystore ("${DEPLOYER_KEY}").\n\n` +
+        "Next steps:\n" +
+        "  - Generate a new account: yarn generate\n" +
+        "  - Import an existing private key: yarn account:import",
+    );
+    process.exit(1);
+  }
+
+  const source: KeySource = inDev ? "dev" : "prod";
+  console.log(`Keystore: ${formatKeySource(source)}${source === "prod" ? "\n" : ""}`);
 
   try {
     const privateKey = await hre.hooks.runHandlerChain(
@@ -156,15 +183,9 @@ export const readDeployerKey = async (): Promise<{ privateKey: string; source: K
         throw new Error(`Key "${variable.name}" not found`);
       },
     );
-    return { privateKey, source: inDev ? "dev" : "prod" };
+    return { privateKey, source };
   } catch (error) {
-    console.error(
-      `❌ Couldn't read "${DEPLOYER_KEY}": ${(error as Error).message}\n\n` +
-        "Next steps:\n" +
-        "  - Generate a new account: yarn generate\n" +
-        "  - Import an existing private key: yarn account:import\n" +
-        "  - Or check your Hardhat keystore password",
-    );
+    console.error(`\n❌ Couldn't unlock "${DEPLOYER_KEY}": ${(error as Error).message}`);
     process.exit(1);
   }
 };
