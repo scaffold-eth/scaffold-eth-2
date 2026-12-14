@@ -15,7 +15,7 @@
     "flatten": "hardhat flatten",
     "fork": "node -e \"require('fs').rmSync('deployments/default', { recursive: true, force: true })\" && MAINNET_FORKING_ENABLED=true hardhat node --network hardhat",
     "format": "prettier --write './**/*.(ts|sol)'",
-    "generate": "yarn account:generate",
+    "generate": "tsx scripts/generateAccount.ts",
     "hardhat-verify": "hardhat verify",
     "lint": "eslint",
     "lint-staged": "eslint",
