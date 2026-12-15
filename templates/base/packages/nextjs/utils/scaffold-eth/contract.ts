@@ -123,12 +123,6 @@ export type AbiEventInputs<TAbi extends Abi, TEventName extends ExtractAbiEventN
   TEventName
 >["inputs"];
 
-export enum ContractCodeStatus {
-  LOADING,
-  DEPLOYED,
-  NOT_FOUND,
-}
-
 type AbiStateMutability = "pure" | "view" | "nonpayable" | "payable";
 export type ReadAbiStateMutability = "view" | "pure";
 export type WriteAbiStateMutability = "nonpayable" | "payable";

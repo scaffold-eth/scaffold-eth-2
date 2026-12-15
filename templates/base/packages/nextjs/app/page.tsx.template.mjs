@@ -33,13 +33,12 @@ ${
 
 import { useAccount } from "wagmi";
 import { Address } from "@scaffold-ui/components";
-import type { NextPage } from "next";
 import Link from "next/link";
 import { BugAntIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 ${preContent[0] || ''}
 
-const Home: NextPage = () => {
+const Home = () => {
   const { address: connectedAddress } = useAccount();
   const { targetNetwork } = useTargetNetwork();
 

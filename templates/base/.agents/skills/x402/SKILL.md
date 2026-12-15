@@ -21,8 +21,6 @@ This skill covers x402 v2 (`@x402/*` packages) in SE-2's Next.js app. Older exam
 yarn workspace @se-2/nextjs add @x402/core @x402/evm @x402/next @x402/paywall
 ```
 
-**Check the `next` peer dependency.** `@x402/next` releases often require a newer Next.js than the project's. If yarn warns about an unmet `next` peer, either upgrade `next` in `packages/nextjs`, or find the newest release whose range fits (`npm view @x402/next@<version> peerDependencies`) and install every `@x402/*` package at that same version.
-
 Add to `packages/nextjs/.env.local` (and the keys, without values, to `.env.example`). They're read only on the server, so no `NEXT_PUBLIC_` prefix:
 
 ```env
@@ -127,7 +125,7 @@ export const config = {
 
 ## CLI Payment Script (optional)
 
-To test paid API routes without a browser, use `@x402/fetch`. SE-2 stores the deployer key encrypted (`DEPLOYER_PRIVATE_KEY_ENCRYPTED`), so decrypt it the way `packages/hardhat/scripts/runHardhatDeployWithPK.ts` does (Hardhat flavor shown; for Foundry, load the signer from its keystore):
+To test paid API routes without a browser, use `@x402/fetch`. Hardhat stores the deployer key in Hardhat's encrypted keystore (or `SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY` in CI), so load it with `readDeployerKey()` from `packages/hardhat/scripts/keystoreHelpers.ts` (Hardhat flavor shown; for Foundry, load the signer from its keystore):
 
 ```bash
 yarn workspace @se-2/hardhat add @x402/core @x402/evm @x402/fetch viem
@@ -135,27 +133,21 @@ yarn workspace @se-2/hardhat add @x402/core @x402/evm @x402/fetch viem
 
 ```typescript
 // packages/hardhat/scripts/send402request.ts
-import "dotenv/config";
-import { Wallet } from "ethers";
-import password from "@inquirer/password";
 import { privateKeyToAccount } from "viem/accounts";
 import { x402Client } from "@x402/core/client";
 import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { wrapFetchWithPayment } from "@x402/fetch";
+import { readDeployerKey } from "./keystoreHelpers.js";
 
 const TARGET_URL = process.argv[2] ?? "http://localhost:3000/api/payment/builder";
 
 async function main() {
-  const encryptedKey = process.env.DEPLOYER_PRIVATE_KEY_ENCRYPTED;
-  if (!encryptedKey) {
-    console.log("🚫️ No deployer account. Run `yarn generate` or `yarn account:import` first");
-    return;
-  }
-  const pass = await password({ message: "Enter password to decrypt private key:" });
-  const wallet = await Wallet.fromEncryptedJson(encryptedKey, pass);
+  const { privateKey } = await readDeployerKey();
+  const trimmedKey = privateKey.trim();
+  const hexKey = (trimmedKey.startsWith("0x") ? trimmedKey : `0x${trimmedKey}`) as `0x${string}`;
 
   const client = new x402Client();
-  registerExactEvmScheme(client, { signer: privateKeyToAccount(wallet.privateKey as `0x${string}`) });
+  registerExactEvmScheme(client, { signer: privateKeyToAccount(hexKey) });
 
   const fetchWithPayment = wrapFetchWithPayment(fetch, client);
   const response = await fetchWithPayment(TARGET_URL, { method: "GET" });
