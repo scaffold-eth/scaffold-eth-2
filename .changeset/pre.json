@@ -5,9 +5,15 @@
     "create-eth": "2.1.0"
   },
   "changesets": [
+    "age-gate-no-standing-exceptions",
+    "deployed-contract-info-status",
     "ethskills-agent-linking",
+    "hardhat-native-keystore",
     "ipfs-script",
     "move-to-scaffold-eth-2",
-    "react-doctor-fixes"
+    "nextjs-16-5",
+    "npm-files-allowlist",
+    "react-doctor-fixes",
+    "vercel-from-root"
   ]
 }
