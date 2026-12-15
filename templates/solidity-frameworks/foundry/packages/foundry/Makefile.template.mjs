@@ -26,6 +26,7 @@ fork: setup-anvil-wallet
 # foundry.toml, not the target chain's fork, so it under-estimates gas on Amsterdam
 # chains (EIP-8037). Remove once forge resolves the Ethereum hardfork from the RPC
 # or once Amsterdam is active on every network in foundry.toml.
+# DEPLOY_KEYSTORE_PASSWORD is only set (by scripts-js/parseArgs.js) for the testnet keystore, whose password is known.
 deploy:
 	@if [ ! -f "$(DEPLOY_SCRIPT)" ]; then \
 		echo "Error: Deploy script '$(DEPLOY_SCRIPT)' not found"; \
@@ -38,7 +39,7 @@ deploy:
 			forge script $(DEPLOY_SCRIPT) --rpc-url localhost --broadcast --ffi; \
 		fi \
 	else \
-		forge script $(DEPLOY_SCRIPT) --rpc-url $(RPC_URL) --broadcast --ffi --skip-simulation; \
+		forge script $(DEPLOY_SCRIPT) --rpc-url $(RPC_URL) --broadcast --ffi --skip-simulation $(if $(DEPLOY_KEYSTORE_PASSWORD),--password $(DEPLOY_KEYSTORE_PASSWORD)); \
 	fi
 
 # Deploy and generate ABIs

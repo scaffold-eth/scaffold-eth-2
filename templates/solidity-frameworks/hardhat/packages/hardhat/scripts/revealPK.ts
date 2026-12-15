@@ -1,12 +1,12 @@
-import { DEPLOYER_KEY, parseKeystoreArgs, readDeployerKey } from "./keystoreHelpers.js";
+import { parseKeystoreArgs, readDeployerKey } from "./keystoreHelpers.js";
 
 async function main() {
-  parseKeystoreArgs("yarn account:reveal-pk");
+  const { key } = parseKeystoreArgs("yarn account:reveal-pk [--testnet]", { testnet: true });
 
   console.log("👀 This will reveal your private key on the console.\n");
-  const { privateKey } = await readDeployerKey();
+  const { privateKey } = await readDeployerKey(key);
 
-  console.log(`\n🔑 Private key (${DEPLOYER_KEY}):`, privateKey);
+  console.log(`\n🔑 Private key (${key.name}):`, privateKey);
 }
 
 main().catch(error => {

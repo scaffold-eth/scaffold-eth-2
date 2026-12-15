@@ -1,0 +1,117 @@
+import { existsSync, readFileSync, readdirSync } from "fs";
+import { homedir } from "os";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+import { parse } from "toml";
+import { createPublicClient, http } from "viem";
+import * as chains from "viem/chains";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+export const KEYSTORES_DIR = join(homedir(), ".foundry", "keystores");
+
+// Anvil's prefunded account, only for localhost (password "localhost", see Makefile)
+export const LOCALHOST_KEYSTORE = "scaffold-eth-default";
+
+// Optional testnet-only deployer (`yarn generate --testnet`). Its password is known on purpose, so testnet
+// deploys don't ask for one: anything running as your user (coding agents included) can use this key.
+// It is used only on testnets and must hold testnet funds only.
+export const TESTNET_KEYSTORE = "scaffold-eth-testnet";
+export const TESTNET_KEYSTORE_PASSWORD = "scaffold-eth-testnet";
+
+const RESERVED_KEYSTORES = [LOCALHOST_KEYSTORE, TESTNET_KEYSTORE];
+
+export const isReservedKeystore = name => RESERVED_KEYSTORES.includes(name.toLowerCase());
+
+export const keystoreExists = name => existsSync(join(KEYSTORES_DIR, name));
+
+/** Password-protected keystores the user created (everything but the localhost and testnet ones). */
+export const listUserKeystores = () =>
+  existsSync(KEYSTORES_DIR) ? readdirSync(KEYSTORES_DIR).filter(name => !isReservedKeystore(name)) : [];
+
+/** RPC endpoints from foundry.toml, with `${VAR}` replaced from the environment like forge does. */
+export const getRpcEndpoints = () => {
+  const parsed = parse(readFileSync(join(__dirname, "..", "foundry.toml"), "utf-8"));
+  return Object.fromEntries(
+    Object.entries(parsed.rpc_endpoints ?? {}).map(([name, url]) => [
+      name,
+      url.replace(/\$\{(\w+)\}/g, (_, variable) => process.env[variable] ?? ""),
+    ]),
+  );
+};
+
+/**
+ * A chain is a testnet only if viem knows its chain ID and every viem chain with that ID is marked `testnet`.
+ * Unknown chains count as mainnet, so a password-protected key is never swapped for the testnet one by mistake.
+ */
+export const tierFromChainId = chainId => {
+  const matches = Object.values(chains).filter(chain => chain?.id === chainId);
+  return matches.length > 0 && matches.every(chain => chain.testnet === true) ? "testnet" : "mainnet";
+};
+
+export const getChainId = async url => {
+  try {
+    const client = createPublicClient({ transport: http(url, { retryCount: 0, timeout: 10_000 }) });
+    return await client.getChainId();
+  } catch {
+    return undefined;
+  }
+};
+
+/** Tier of a foundry.toml network, from the chain ID its RPC reports. Mainnet if it can't be reached. */
+export const getNetworkTier = async network => {
+  const chainId = await getChainId(getRpcEndpoints()[network]);
+  return chainId === undefined ? "mainnet" : tierFromChainId(chainId);
+};
+
+export const hasTerminal = () => Boolean(process.stdin.isTTY);
+
+/** The yarn command the user ran, rebuilt from the yarn script name and its arguments. */
+export const userCommand = () => ["yarn", process.env.npm_lifecycle_event, ...process.argv.slice(2)].join(" ");
+
+export const noTerminalMessage = ({ command = userCommand(), testnet = false } = {}) => {
+  const lines = [
+    "🔒 This command needs an interactive terminal (to pick a keystore or type its password), and there is none.",
+    "",
+    "Next steps:",
+    `  - Ask the user to run this in their own terminal: ${command}`,
+  ];
+  if (testnet) {
+    lines.push(
+      "  - Or, to deploy to testnets without a password, the user can create a separate testnet key once: yarn generate --testnet",
+      `    (keystore "${TESTNET_KEYSTORE}" with a known password, used only on testnets; fund it with testnet ETH only)`,
+    );
+  }
+  return lines.join("\n");
+};
+
+export const warnTestnetKeyIsUnlocked = () => {
+  console.warn(
+    `⚠️ The "${TESTNET_KEYSTORE}" keystore uses a known password, so any program running as your user (coding agents\n` +
+      "   included) can deploy with it. It is used only on testnets: fund it with testnet ETH only, and never reuse a\n" +
+      "   key that holds real funds.\n",
+  );
+};
+
+/** Parses boolean flags (e.g. `--testnet`, `--force`) and `--help`, leaving positional arguments. */
+export const parseBooleanFlags = (flags, usage) => {
+  const options = {};
+  const positionals = [];
+  for (const arg of process.argv.slice(2)) {
+    if (arg === "--help" || arg === "-h") {
+      console.log(usage);
+      process.exit(0);
+    }
+    if (arg.startsWith("-")) {
+      const name = arg.replace(/^--/, "");
+      if (!flags.includes(name)) {
+        console.error(`🚫️ Unknown argument \`${arg}\`\n${usage}`);
+        process.exit(1);
+      }
+      options[name] = true;
+    } else {
+      positionals.push(arg);
+    }
+  }
+  return { options, positionals };
+};

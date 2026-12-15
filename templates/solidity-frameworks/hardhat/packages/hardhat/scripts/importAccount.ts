@@ -1,11 +1,19 @@
 import { ethers } from "ethers";
-import { assertKeyCanBeWritten, getHre, parseKeystoreArgs, setKeystoreSecret } from "./keystoreHelpers.js";
+import {
+  assertKeyCanBeWritten,
+  getHre,
+  parseKeystoreArgs,
+  setKeystoreSecret,
+  warnTestnetKeyIsUnlocked,
+} from "./keystoreHelpers.js";
 
 async function main() {
-  const { force } = parseKeystoreArgs("yarn account:import [--force]", { write: true });
-  if (!(await assertKeyCanBeWritten(force, "yarn account:import"))) return;
+  const { force, key } = parseKeystoreArgs("yarn account:import [--testnet] [--force]", { write: true, testnet: true });
+  const command = key.dev ? "yarn account:import --testnet" : "yarn account:import";
+  if (!(await assertKeyCanBeWritten(key, force, command))) return;
 
-  console.log("👛 Importing Wallet\n");
+  warnTestnetKeyIsUnlocked(key);
+  console.log(`👛 Importing ${key.dev ? "testnet " : ""}Wallet\n`);
   const hre = await getHre();
   // A closed prompt (e.g. no interactive terminal) counts as an empty key
   const privateKey = await hre.interruptions
@@ -21,9 +29,9 @@ async function main() {
     return;
   }
 
-  if (!(await setKeystoreSecret(wallet.privateKey, force))) return;
+  if (!(await setKeystoreSecret(key, wallet.privateKey, force))) return;
 
-  console.log("\n🪄 Imported wallet address:", wallet.address);
+  console.log(`\n🪄 Imported ${key.dev ? "testnet " : ""}wallet address:`, wallet.address);
 }
 
 main().catch(error => {

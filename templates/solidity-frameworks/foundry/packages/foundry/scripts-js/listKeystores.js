@@ -1,18 +1,22 @@
-import { readdirSync } from "fs";
-import { join } from "path";
 import readline from "readline";
 import { fileURLToPath } from "url";
+import { hasTerminal, listUserKeystores, noTerminalMessage } from "./deployerKeys.js";
 
 async function listKeystores(selectMessage = "Select a keystore (enter the number, e.g., 1):") {
+  // Without a terminal the picker would wait forever (or exit 0 on closed stdin)
+  if (!hasTerminal()) {
+    console.error(noTerminalMessage());
+    process.exit(1);
+  }
+
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
 
-  const keystorePath = join(process.env.HOME, ".foundry", "keystores");
-
   try {
-    const keystores = readdirSync(keystorePath).filter(keystore => keystore !== "scaffold-eth-default");
+    // The testnet keystore has its own flag (`--testnet`)
+    const keystores = listUserKeystores();
 
     if (keystores.length === 0) {
       console.error("\n❌ No keystores found in ~/.foundry/keystores, please create a new keystore by running:");

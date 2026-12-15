@@ -1,7 +1,7 @@
 import { withDefaults, stringify, deepMerge } from "../../../../utils.js";
 
 const defaultConfig = {
-  plugins: '$$[hardhatToolbox, HardhatDeploy]$$',
+  plugins: '$$[hardhatToolbox, HardhatDeploy, deployerKeys]$$',
   solidity: {
     compilers: [
       {
@@ -127,13 +127,20 @@ const contents = ({ preContent, configOverrides }) => {
 import { configVariable, defineConfig, overrideTask } from "hardhat/config";
 import hardhatToolbox from "@nomicfoundation/hardhat-toolbox-mocha-ethers";
 import HardhatDeploy from "hardhat-deploy";
+import { HardhatPluginError } from "hardhat/plugins";
+import deployerKeys from "./plugins/deployerKeys/index.js";
+import { PLUGIN_ID as deployerKeysPluginId } from "./plugins/deployerKeys/shared.js";
 import generateTsAbis from "./scripts/generateTsAbis.js";
 ${preContent[0] || ''}
 
-// Live networks sign with this key from Hardhat's encrypted keystore
+// Live networks sign with this key from Hardhat's password-protected keystore
 // (\`yarn generate\` or \`yarn account:import\`), or the same-named env var in CI.
 // Change this name to use a separate deployer key for this project.
 export const deployerKeyName = "SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY";
+// Optional passwordless key for testnets only (\`yarn generate --testnet\`), kept in Hardhat's
+// development keystore. When it exists, testnets (chain ID marked \`testnet\` in viem) use it
+// instead of the key above, so testnet deploys don't ask for a password. Mainnets never use it.
+export const testnetDeployerKeyName = "SCAFFOLD_ETH_TESTNET_DEPLOYER_PRIVATE_KEY";
 const deployerPrivateKey = configVariable(deployerKeyName);
 
 // If not set, it uses ours Alchemy's default API key.
@@ -158,6 +165,12 @@ const deployTasks = [
               "  - Generate a new account: yarn generate\\n" +
               "  - Import an existing private key: yarn account:import\\n",
           );
+          process.exitCode = 1;
+          return;
+        }
+        // Deployer key password needed without a terminal: print the next steps without a stack trace
+        if (HardhatPluginError.isHardhatPluginError(error) && error.pluginId === deployerKeysPluginId) {
+          console.error(\`\\n\${error.message}\\n\`);
           process.exitCode = 1;
           return;
         }
