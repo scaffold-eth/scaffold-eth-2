@@ -9,7 +9,7 @@ Going live is three moves, never one: contracts local, then contracts live with 
 
 Name a go/no-go condition at each boundary, not just the commands. Three of them:
 
-- **Before deploying to the live network:** contract tests pass, the deploy script runs clean against a local fork, and there is a funded deployer — `yarn generate` creates one (Foundry: an encrypted keystore in `~/.foundry/keystores`; Hardhat: an encrypted key in `packages/hardhat/.env`), `yarn account` prints its address and its balance on each chain, and it needs real ETH on the target chain before the deploy, not after it fails.
+- **Before deploying to the live network:** contract tests pass, the deploy script runs clean against a local fork, and there is a funded deployer — `yarn generate` creates one (Foundry: an encrypted keystore in `~/.foundry/keystores`; Hardhat: Hardhat's encrypted keystore), `yarn account` prints its address and its balance on each chain, and it needs real ETH on the target chain before the deploy, not after it fails.
 - **Before the frontend is reachable publicly:** you have walked the entire user journey against the live contracts with a real wallet and real money — $1-10 of your own — and every step worked.
 - **After the frontend deploy:** you have loaded the public URL yourself and put one transaction through it.
 
