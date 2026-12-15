@@ -2,17 +2,20 @@
 
 ## 3.0.0-beta.2
 
-### Minor Changes
+### Hardhat deployer keystore
 
-- 2a8358d: Hardhat deployer keys move to Hardhat's built-in encrypted keystore (`configVariable(deployerKeyName)`, defaulting to `SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY`). `yarn generate` and `yarn account:import` store the key in Hardhat's password-protected keystore (`--force` to overwrite), live deploys no longer fall back to Hardhat account #0, and `yarn deploy` runs `hardhat compile && hardhat deploy --no-compile` (hardhat-deploy 2.7.1, rocketh 0.29.2) so live deploys ask for confirmation unless `--skip-prompts` is passed.
+- **Native Hardhat 3 encrypted keystore** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1378): `yarn generate` and `yarn account:import` now store the deployer key in Hardhat's built-in password-protected keystore under `SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY` (`--force` to overwrite) instead of `packages/hardhat/.env`. Live deploys no longer fall back to Hardhat account #0 when no key is set, and `yarn deploy` now runs `hardhat compile && hardhat deploy --no-compile` (hardhat-deploy `2.7.1`, rocketh `0.29.2`) so live deploys ask for confirmation unless `--skip-prompts` is passed.
 
-### Patch Changes
+### Next.js template and hooks
 
-- 18a9abc: Pin `@scaffold-ui/*` and `burner-connector` to exact versions in `packages/nextjs/package.json` and `.yarnrc.yml` (`npmPreapprovedPackages`), so unapproved newer releases still go through Yarn's 7-day `npmMinimalAgeGate`.
-- bbd073c: `useDeployedContractInfo` checks the contract's code with wagmi's `useBytecode`. The status belongs to the current contract and network and reads as loading until that pair is checked. An address with no code now counts as not deployed, so Debug Contracts shows "No contract found" instead of blank reads. A missing contract is checked again every `pollingInterval`, so a `yarn deploy` to the same address is picked up without a reload. `useScaffoldWatchContractEvent` starts watching only after the contract is found. The unused `ContractCodeStatus` enum is removed from `utils/scaffold-eth/contract.ts`.
-- b87c7e8: Update the Next.js template to Next.js 16.5 and its current defaults: ESLint 10, Tailwind CSS through the `@tailwindcss/turbopack` loader instead of a PostCSS config, `next.config.ts` with `export default`, `next typegen` before the type check, pages without the Pages Router `NextPage` type, and `@types/react-dom` so imports from `react-dom` are typed. The x402 skill no longer needs its note about upgrading `next`.
-- 8a06464: Publish only what the CLI runs: `bin`, `dist` and `templates`. The npm package no longer carries the repository's source, workflows and tooling config.
-- 77d6cb4: `yarn vercel` deploys from the monorepo root, so Vercel installs with the project's `yarn.lock`, `resolutions` and `.yarnrc.yml`
+- **Next.js 16.5 and current defaults** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1381): updated the Next.js template to Next.js 16.5, ESLint 10, Tailwind CSS via `@tailwindcss/turbopack` instead of a PostCSS config, `next.config.ts` with `export default`, `next typegen` before type-checking, pages without the Pages Router `NextPage` type, and `@types/react-dom`. Removed the outdated Next.js upgrade note from the `x402` skill.
+- **Bytecode check in `useDeployedContractInfo`** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1369): checks deployed bytecode with wagmi's `useBytecode` for the active contract and network, treats addresses with no code as not deployed so Debug Contracts shows "No contract found" instead of blank reads, and polls missing contracts every `pollingInterval` so a new `yarn deploy` is picked up without a reload. `useScaffoldWatchContractEvent` waits until the contract is found, and the unused `ContractCodeStatus` enum is removed from `utils/scaffold-eth/contract.ts`.
+
+### Packaging, deployment, and supply chain
+
+- **Root `yarn vercel` deploys** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1358): `yarn vercel` now deploys from the monorepo root so Vercel installs with the workspace `yarn.lock`, `resolutions`, and `.yarnrc.yml`.
+- **Lean npm tarball** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1370): `create-eth` now publishes only `bin`, `dist`, and `templates` instead of the repository source, workflows, and tooling config.
+- **Pinned npm age-gate exceptions** (https://github.com/scaffold-eth/scaffold-eth-2/pull/1387): pinned `@scaffold-ui/*` and `burner-connector` to exact versions in `packages/nextjs/package.json` and `.yarnrc.yml` (`npmPreapprovedPackages`), so newer unapproved releases still go through Yarn's 7-day `npmMinimalAgeGate`.
 
 ## 3.0.0-beta.1
 
