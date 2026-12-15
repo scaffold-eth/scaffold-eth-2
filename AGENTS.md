@@ -19,7 +19,7 @@ Agent files under `templates/` (`AGENTS.md.template.mjs`, `CLAUDE.md`, `.agents/
 ## Dependencies
 
 - `create-eth` ships no lockfile (`templates/base/yarn.lock` is empty on purpose), so each new project resolves versions at install time. CI can fail because of a new upstream release and not because of the PR.
-- Exact pins in the templates and `npmMinimalAgeGate: 7d` are deliberate. Don't loosen the pins, lower the gate or bypass it only in CI. Before bumping a template dependency, read [Updating template dependencies](contributors/DEVELOPER-GUIDE.md#updating-template-dependencies): some packages move together, and versions newer than 7 days need a check first.
+- Exact pins in the templates and `npmMinimalAgeGate: 7d` are deliberate. Don't loosen the pins, lower the gate or bypass it only in CI. Before bumping a template dependency, read [Updating template dependencies](contributors/DEVELOPER-GUIDE.md#updating-template-dependencies): some packages move together, and versions newer than 7 days need a check first. The entries for our own packages in `npmPreapprovedPackages` are permanent, so don't flag them.
 
 ## Verifying
 

@@ -95,10 +95,21 @@ When you add or remove a `.template.mjs` file, or change the args it accepts, go
 - `hardhat-deploy`, `rocketh` and `@rocketh/*` are a tested set. Bump them together ([#1352](https://github.com/scaffold-eth/scaffold-eth-2/pull/1352)).
 - `burner-connector` depends on exact versions of `viem`, `wagmi` and RainbowKit. Bump them together, so the app doesn't end up with two copies.
 - `wagmi` stays on v2 until RainbowKit supports v3 ([#1281](https://github.com/scaffold-eth/scaffold-eth-2/pull/1281)).
+- Our own packages, `@scaffold-ui/*` and `burner-connector`, are pinned to exact versions, so a version published from a hijacked account doesn't reach new projects until a PR bumps it ([#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)).
 
 ### Versions newer than 7 days
 
 `npmMinimalAgeGate: 7d` in `templates/base/.yarnrc.yml` blocks npm releases newer than 7 days. It applies to CI and to everyone who runs `npx create-eth`, so bypassing it only in CI would hide a broken install. By default, wait until the version is old enough.
+
+#### Our own packages
+
+`@scaffold-ui/*` and `burner-connector` are listed in `npmPreapprovedPackages` with the same exact versions as in `packages/nextjs/package.json`. These entries are permanent ([#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)):
+
+- A bump changes both files. If `.yarnrc.yml` is forgotten and the version is newer than 7 days, the install fails with `YN0016`.
+- Before a bump, confirm the version is ours: it has a matching GitHub tag or release, and `npm view <pkg>@<version> _npmUser dist.attestations` matches earlier releases.
+- There is no 24-hour wait for our own packages.
+
+#### Other packages
 
 If a bump can't wait ([#1382](https://github.com/scaffold-eth/scaffold-eth-2/issues/1382)):
 
@@ -124,7 +135,7 @@ If a bump can't wait ([#1382](https://github.com/scaffold-eth/scaffold-eth-2/iss
 
 4. Record the check in the PR description.
 
-Entries older than 7 days no longer have any effect and can be removed.
+Temporary entries older than 7 days no longer have any effect and can be removed.
 
 ## Publishing to NPM
 
