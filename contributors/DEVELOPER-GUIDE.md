@@ -84,9 +84,9 @@ For example, `generated.txt` would have a sibling `generated.txt.dev` file with 
 When you add or remove a `.template.mjs` file, or change the args it accepts, go through this checklist:
 
 - [ ] Add or remove the `.template.mjs` file in the respective directory (check the [`TEMPLATING.md`](./TEMPLATING.md#recommended-way-to-handle-complex-arguments-in-templates))
-- [ ] Add, update or remove the corresponding `.args.mjs` file in the [`example` branch](https://github.com/scaffold-eth/create-eth-extensions/tree/example) of the `create-eth-extensions` repo.
+- [ ] Add, update or remove the corresponding `.args.mjs` file in the [`example` branch](https://github.com/scaffold-eth/create-eth-extensions/tree/example) of the `create-eth-extensions` repo. CI installs it, and a template throws on an arg it no longer accepts. This step goes away if the example extension moves into this repo ([#1336](https://github.com/scaffold-eth/scaffold-eth-2/issues/1336)).
 - [ ] Update the [`TEMPLATE-FILES.md`](./TEMPLATE-FILES.md) file to include or remove the template file.
-- [ ] (optional) If the file was removed then we add the changeset as `minor` update.
+- [ ] (optional) If you removed a template file, or removed or renamed an arg, make the changeset a `minor` update: it can break extensions and challenges.
 
 ## Updating template dependencies
 
@@ -95,7 +95,6 @@ When you add or remove a `.template.mjs` file, or change the args it accepts, go
 - `hardhat-deploy`, `rocketh` and `@rocketh/*` are a tested set. Bump them together ([#1352](https://github.com/scaffold-eth/scaffold-eth-2/pull/1352)).
 - `burner-connector` depends on exact versions of `viem`, `wagmi` and RainbowKit. Bump them together, so the app doesn't end up with two copies.
 - `wagmi` stays on v2 until RainbowKit supports v3 ([#1281](https://github.com/scaffold-eth/scaffold-eth-2/pull/1281)).
-- Our own packages, `@scaffold-ui/*` and `burner-connector`, are pinned to exact versions, so a version published from a hijacked account doesn't reach new projects until a PR bumps it ([#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)).
 
 ### Versions newer than 7 days
 
@@ -103,7 +102,7 @@ When you add or remove a `.template.mjs` file, or change the args it accepts, go
 
 #### Our own packages
 
-`@scaffold-ui/*` and `burner-connector` are listed in `npmPreapprovedPackages` with the same exact versions as in `packages/nextjs/package.json`. These entries are permanent ([#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)):
+`@scaffold-ui/*` and `burner-connector` are pinned to exact versions in `packages/nextjs/package.json` and listed with the same versions in `npmPreapprovedPackages`, so a version published from a hijacked account doesn't reach new projects until a PR bumps it. These entries are permanent ([#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)):
 
 - A bump changes both files. If `.yarnrc.yml` is forgotten and the version is newer than 7 days, the install fails with `YN0016`.
 - Before a bump, confirm the version is ours: it has a matching GitHub tag or release, and `npm view <pkg>@<version> _npmUser dist.attestations` matches earlier releases.

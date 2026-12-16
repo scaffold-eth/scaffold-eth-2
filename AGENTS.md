@@ -34,7 +34,7 @@ Don't flag these in a review or work against them in a PR.
 - **The `-e` flag and the extension format stay** ([#1336](https://github.com/scaffold-eth/scaffold-eth-2/issues/1336)), because Speedrun Ethereum challenges depend on them.
 - **No new skills that explain how to wire a library into SE-2** ([#1345](https://github.com/scaffold-eth/scaffold-eth-2/issues/1345)). `openzeppelin`, `erc-721`, `eip-5792`, `siwe`, `x402` and `ponder` will be removed after 3.0. Until then, keep them correct but don't expand them.
 - **Fix the code before adding a rule for agents** ([#1351](https://github.com/scaffold-eth/scaffold-eth-2/issues/1351)). If agents trip over something in SE-2, prefer a better default or a clear error over a note in a skill or in the generated `AGENTS.md`.
-- **Skills listed in `templates/base/skills-lock.json` are copies** of [ETHSkills](https://github.com/austintgriffith/ethskills) ([#1351](https://github.com/scaffold-eth/scaffold-eth-2/issues/1351)). Fix them upstream and re-pin. Local edits no longer match the lockfile, and `yarn skills update` can overwrite them.
+- **Skills listed in `templates/base/skills-lock.json` are copies** of [ETHSkills](https://github.com/austintgriffith/ethskills) ([#1351](https://github.com/scaffold-eth/scaffold-eth-2/issues/1351)). Fix them upstream and re-pin them from `templates/base/`, the only place with a `skills` script. Local edits no longer match the lockfile, and `yarn skills update` can overwrite them.
 - **We use Yarn, not pnpm** ([#1286](https://github.com/scaffold-eth/scaffold-eth-2/issues/1286)).
 - **`wagmi` stays on v2** until RainbowKit supports v3 ([#1281](https://github.com/scaffold-eth/scaffold-eth-2/pull/1281)).
 
@@ -43,4 +43,4 @@ Don't flag these in a review or work against them in a PR.
 - The templates are a starter kit, kept simple on purpose. `YourContract` is only a sample, so don't ask for more features or examples there.
 - The block explorer only supports the local chain. Debug Contracts works on any target network, but it's a developer tool, so don't ask for production hardening there.
 - The Alchemy, WalletConnect and Etherscan keys in the templates are shared defaults, and the `0xac09...` private key is Hardhat's public test account. They are not leaked secrets.
-- Template changes only reach newly generated projects, so they don't break existing apps. They can still break extensions and challenges that pass template args or override files.
+- Template changes only reach newly generated projects, so they don't break existing apps.
