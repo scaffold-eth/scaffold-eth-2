@@ -19,7 +19,7 @@ A runbook that names the commands but not the conditions will keep going after s
 
 `yarn verify --network base` (or your target chain) belongs immediately after `yarn deploy --network base`, not in a launch checklist weeks out. Until it runs, users and integrators are looking at opaque bytecode, and you are debugging a live contract without source on the explorer.
 
-**Nobody has to go and get a block explorer API key first.** Both flavors ship a working shared `ETHERSCAN_API_KEY` (`packages/foundry/.env.example` in Foundry; `hardhat.config.ts` fallback in Hardhat), so `yarn verify` works on a fresh checkout. Never list "obtain an explorer key" as a launch blocker; swapping in your own is optional housekeeping afterwards. Where verification reads from depends on the flavor: Foundry's `yarn verify` replays `broadcast/run-latest.json` (run it from the deploying checkout), while Hardhat's runs `rocketh-verify` against `packages/hardhat/deployments/<network>/` (works from any checkout that has those records).
+**Nobody has to go and get a block explorer API key first.** Both flavors ship a working shared `ETHERSCAN_API_KEY` (`packages/foundry/.env.example` in Foundry; `hardhat.config.ts` fallback in Hardhat), so `yarn verify` works on a fresh checkout. Never list "obtain an explorer key" as a launch blocker; swapping in your own is optional housekeeping afterwards. Where verification reads from depends on the flavor: Foundry's `yarn verify` replays `broadcast/<script>/<chainId>/run-latest.json` (run it from the deploying checkout), while Hardhat's runs `rocketh-verify` against `packages/hardhat/deployments/<network>/` (works from any checkout that has those records).
 
 ## A live contract bug goes back to the start
 
