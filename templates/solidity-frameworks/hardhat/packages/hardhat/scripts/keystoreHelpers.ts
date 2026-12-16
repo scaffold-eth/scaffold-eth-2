@@ -210,6 +210,9 @@ export const findKeySource = async (key: DeployerKey): Promise<KeySource | undef
 /** Reads `key` from `source` (prompts for the production keystore password). Throws if it can't be unlocked. */
 export const unlockKey = async (key: DeployerKey, source: KeySource) => {
   console.log(`Keystore: ${formatKeySource(key, source)}${source === "prod" ? "\n" : ""}`);
+  // hardhat-keystore hands env-set keys on to the next handler, so read them directly
+  const envValue = process.env[key.name];
+  if (source === "env" && envValue !== undefined) return envValue;
   const hre = await getHre();
   return hre.hooks.runHandlerChain(
     "configurationVariables",
@@ -222,10 +225,12 @@ export const unlockKey = async (key: DeployerKey, source: KeySource) => {
 };
 
 /**
- * Resolves `key` and returns its private key, or exits with next steps if it isn't stored or can't be unlocked.
+ * Resolves `key` (the password-protected deployer key by default) and returns its private key, or exits with next steps if it isn't stored or can't be unlocked.
  * Announces which keystore is being used before prompting for a password.
  */
-export const readDeployerKey = async (key: DeployerKey): Promise<{ privateKey: string; source: KeySource }> => {
+export const readDeployerKey = async (
+  key: DeployerKey = MAIN_KEY,
+): Promise<{ privateKey: string; source: KeySource }> => {
   const source = await findKeySource(key);
   if (source === undefined) {
     console.error(

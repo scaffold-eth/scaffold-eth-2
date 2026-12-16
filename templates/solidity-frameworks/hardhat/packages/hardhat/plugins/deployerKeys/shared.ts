@@ -69,6 +69,12 @@ export const getSelectedNetworkTier = async (context: HookContext) => {
   const network = context.config.networks[networkName];
   if (network === undefined) return undefined;
   const chainId = await getChainId(network);
+  if (chainId === undefined) {
+    console.warn(
+      `⚠️ Couldn't read the chain ID of "${networkName}" from its RPC, so it is treated as a mainnet ` +
+        "(password-protected deployer key). Set `chainId` on the network in hardhat.config.ts to skip this lookup.",
+    );
+  }
   return { networkName, chainId, tier: chainId === undefined ? ("mainnet" as const) : tierFromChainId(chainId) };
 };
 

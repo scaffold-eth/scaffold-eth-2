@@ -7,6 +7,7 @@ import {
   TESTNET_KEYSTORE_PASSWORD,
   getNetworkTier,
   hasTerminal,
+  isTestnetKeystore,
   keystoreExists,
   noTerminalMessage,
 } from "./deployerKeys.js";
@@ -73,18 +74,27 @@ let keystorePassword = "";
 
 if (network !== "localhost") {
   // Network tier from the chain ID its RPC reports: unknown chains count as mainnet
-  const tier = await getNetworkTier(network);
+  const { chainId, tier } = await getNetworkTier(network);
   const testnetKeystoreAvailable = tier === "testnet" && keystoreExists(TESTNET_KEYSTORE);
-
-  if (keystoreArg === TESTNET_KEYSTORE && tier !== "testnet") {
+  const chainIdUnknownReason = `Couldn't read the chain ID of ${network} from its RPC (check its URL in foundry.toml, or your RPC API key)`;
+  // Lowercased: case-insensitive file systems (macOS, Windows) would open the same keystore
+  if (keystoreArg && isTestnetKeystore(keystoreArg) && tier !== "testnet") {
+    const reason =
+      chainId === undefined
+        ? `${chainIdUnknownReason}.`
+        : `${network} (chain ID ${chainId}) is not a known testnet (chain ID marked \`testnet\` in viem).`;
     console.log(`
 ❌ Error: The testnet keystore '${TESTNET_KEYSTORE}' can't deploy to ${network}.
 
-${network} is not a known testnet (chain ID marked \`testnet\` in viem), and '${TESTNET_KEYSTORE}' has a known
-password, so it is only used on testnets. Deploy with a password-protected keystore instead:
+${reason} '${TESTNET_KEYSTORE}' has a known password,
+so it is only used on testnets. Deploy with a password-protected keystore instead:
   yarn deploy --network ${network} --keystore <name>
 `);
     process.exit(1);
+  }
+
+  if (chainId === undefined) {
+    console.log(`\n⚠️ ${chainIdUnknownReason}, so it is treated as a mainnet: the testnet keystore won't be used.`);
   }
 
   if (keystoreArg) {
@@ -104,7 +114,7 @@ password, so it is only used on testnets. Deploy with a password-protected keyst
     }
   }
 
-  if (selectedKeystore === TESTNET_KEYSTORE) {
+  if (isTestnetKeystore(selectedKeystore)) {
     keystorePassword = TESTNET_KEYSTORE_PASSWORD;
     console.log(`\n🔑 Testnet network (${network}): using the testnet keystore '${TESTNET_KEYSTORE}'`);
   } else {

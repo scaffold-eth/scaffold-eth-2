@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -21,7 +21,34 @@ export const TESTNET_KEYSTORE_PASSWORD = "scaffold-eth-testnet";
 
 const RESERVED_KEYSTORES = [LOCALHOST_KEYSTORE, TESTNET_KEYSTORE];
 
+// Lowercased: macOS and Windows file systems ignore case, so "Scaffold-Eth-Testnet" is the same keystore
 export const isReservedKeystore = name => RESERVED_KEYSTORES.includes(name.toLowerCase());
+
+export const isTestnetKeystore = name => name.toLowerCase() === TESTNET_KEYSTORE;
+
+/** `cast wallet new <dir>` needs the keystores directory to exist (it doesn't on a fresh machine). */
+export const ensureKeystoresDir = () => mkdirSync(KEYSTORES_DIR, { recursive: true });
+
+/**
+ * Creates the testnet keystore in a temporary directory with `createKeystore(dir)` (returns true on success),
+ * then moves it over the existing one. If it fails or is interrupted, the existing testnet keystore is untouched.
+ */
+export const writeTestnetKeystore = async createKeystore => {
+  ensureKeystoresDir();
+  // Outside KEYSTORES_DIR, so a leftover never shows up as a keystore
+  const tempDir = mkdtempSync(join(KEYSTORES_DIR, "..", ".scaffold-eth-testnet-"));
+  // Ctrl+C reaches cast too: keep node alive to clean up after it exits
+  const ignoreInterrupt = () => {};
+  process.on("SIGINT", ignoreInterrupt);
+  try {
+    const created = await createKeystore(tempDir);
+    if (created) renameSync(join(tempDir, TESTNET_KEYSTORE), join(KEYSTORES_DIR, TESTNET_KEYSTORE));
+    return created;
+  } finally {
+    process.off("SIGINT", ignoreInterrupt);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+};
 
 export const keystoreExists = name => existsSync(join(KEYSTORES_DIR, name));
 
@@ -29,14 +56,17 @@ export const keystoreExists = name => existsSync(join(KEYSTORES_DIR, name));
 export const listUserKeystores = () =>
   existsSync(KEYSTORES_DIR) ? readdirSync(KEYSTORES_DIR).filter(name => !isReservedKeystore(name)) : [];
 
+/** The URL of an rpc_endpoints entry: a string, or a table like `{ endpoint = "...", retries = 3 }`. */
+const endpointUrl = value => (typeof value === "string" ? value : (value?.endpoint ?? value?.url));
+
 /** RPC endpoints from foundry.toml, with `${VAR}` replaced from the environment like forge does. */
 export const getRpcEndpoints = () => {
   const parsed = parse(readFileSync(join(__dirname, "..", "foundry.toml"), "utf-8"));
   return Object.fromEntries(
-    Object.entries(parsed.rpc_endpoints ?? {}).map(([name, url]) => [
-      name,
-      url.replace(/\$\{(\w+)\}/g, (_, variable) => process.env[variable] ?? ""),
-    ]),
+    Object.entries(parsed.rpc_endpoints ?? {})
+      .map(([name, value]) => [name, endpointUrl(value)])
+      .filter(([, url]) => typeof url === "string")
+      .map(([name, url]) => [name, url.replace(/\$\{(\w+)\}/g, (_, variable) => process.env[variable] ?? "")]),
   );
 };
 
@@ -50,6 +80,7 @@ export const tierFromChainId = chainId => {
 };
 
 export const getChainId = async url => {
+  if (!url) return undefined;
   try {
     const client = createPublicClient({ transport: http(url, { retryCount: 0, timeout: 10_000 }) });
     return await client.getChainId();
@@ -58,10 +89,13 @@ export const getChainId = async url => {
   }
 };
 
-/** Tier of a foundry.toml network, from the chain ID its RPC reports. Mainnet if it can't be reached. */
+/**
+ * Tier of a foundry.toml network, from the chain ID its RPC reports. Mainnet if it can't be reached
+ * (`chainId` is then undefined).
+ */
 export const getNetworkTier = async network => {
   const chainId = await getChainId(getRpcEndpoints()[network]);
-  return chainId === undefined ? "mainnet" : tierFromChainId(chainId);
+  return { chainId, tier: chainId === undefined ? "mainnet" : tierFromChainId(chainId) };
 };
 
 export const hasTerminal = () => Boolean(process.stdin.isTTY);

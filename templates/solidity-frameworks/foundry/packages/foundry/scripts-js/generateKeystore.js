@@ -1,18 +1,17 @@
 import { spawnSync, spawn } from "child_process";
-import { renameSync, rmSync } from "fs";
-import { join } from "path";
 import readline from "readline";
 import { fileURLToPath } from "url";
 import {
-  KEYSTORES_DIR,
   TESTNET_KEYSTORE,
   TESTNET_KEYSTORE_PASSWORD,
+  ensureKeystoresDir,
   hasTerminal,
   isReservedKeystore,
   keystoreExists,
   noTerminalMessage,
   parseBooleanFlags,
   warnTestnetKeyIsUnlocked,
+  writeTestnetKeystore,
 } from "./deployerKeys.js";
 
 const USAGE = `
@@ -28,35 +27,34 @@ Options:
  * Creates the testnet keystore with its known password. No prompts, so it also works without a terminal.
  * The private key goes straight from `cast wallet new` into the keystore file, never through argv.
  */
-function createTestnetKeystore(force) {
-  const keystorePath = join(KEYSTORES_DIR, TESTNET_KEYSTORE);
-  const backupPath = `${keystorePath}.backup`;
-  if (keystoreExists(TESTNET_KEYSTORE)) {
-    if (!force) {
-      console.error(
-        `⚠️ Testnet keystore "${TESTNET_KEYSTORE}" already exists.\n\n` +
-          "Next steps:\n" +
-          "  - Use it as-is: run `yarn account` to view its address and balances\n" +
-          "  - Replace it: run `yarn generate --testnet --force` (back it up first with `yarn account:reveal-pk --testnet`)",
-      );
-      process.exit(1);
-    }
-    renameSync(keystorePath, backupPath);
+async function createTestnetKeystore(force) {
+  if (keystoreExists(TESTNET_KEYSTORE) && !force) {
+    console.error(
+      `⚠️ Testnet keystore "${TESTNET_KEYSTORE}" already exists.\n\n` +
+        "Next steps:\n" +
+        "  - Use it as-is: run `yarn account` to view its address and balances\n" +
+        "  - Replace it: run `yarn generate --testnet --force` (back it up first with `yarn account:reveal-pk --testnet`)",
+    );
+    process.exit(1);
   }
 
   warnTestnetKeyIsUnlocked();
   console.log("🔑 Generating new testnet wallet...");
-  const result = spawnSync(
-    "cast",
-    ["wallet", "new", KEYSTORES_DIR, TESTNET_KEYSTORE, "--unsafe-password", TESTNET_KEYSTORE_PASSWORD],
-    { encoding: "utf-8" },
-  );
-  if (result.error || result.status !== 0) {
-    if (force) renameSync(backupPath, keystorePath);
+  let result;
+  const created = await writeTestnetKeystore(dir => {
+    result = spawnSync(
+      "cast",
+      ["wallet", "new", dir, TESTNET_KEYSTORE, "--unsafe-password", TESTNET_KEYSTORE_PASSWORD],
+      {
+        encoding: "utf-8",
+      },
+    );
+    return !result.error && result.status === 0;
+  });
+  if (!created) {
     console.error("\n❌ Error generating testnet wallet:", result.stderr || result.error);
     process.exit(1);
   }
-  if (force) rmSync(backupPath, { force: true });
 
   const address = result.stdout.match(/Address:\s*(0x[0-9a-fA-F]{40})/)?.[1];
   console.log(`\n🪄 Generated testnet wallet address: ${address}`);
@@ -111,6 +109,7 @@ async function createKeystore() {
 
     // Close readline before spawning process with inherited stdio
     rl.close();
+    ensureKeystoresDir();
 
     return new Promise((resolve, reject) => {
       const importProcess = spawn("cast", ["wallet", "import", keystoreName, "--private-key", privateKey], {
@@ -143,7 +142,7 @@ async function createKeystore() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { options } = parseBooleanFlags(["testnet", "force"], USAGE);
   if (options.testnet) {
-    createTestnetKeystore(Boolean(options.force));
+    await createTestnetKeystore(Boolean(options.force));
     process.exit(0);
   }
   if (options.force) {

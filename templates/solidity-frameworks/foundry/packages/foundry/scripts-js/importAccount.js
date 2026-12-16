@@ -1,19 +1,18 @@
 import { spawn } from "child_process";
-import { existsSync, renameSync, rmSync } from "fs";
-import { join } from "path";
 import { createInterface } from "readline";
 import { config } from "dotenv";
 import { stdin as input, stdout as output } from "process";
 import {
-  KEYSTORES_DIR,
   TESTNET_KEYSTORE,
   TESTNET_KEYSTORE_PASSWORD,
+  ensureKeystoresDir,
   hasTerminal,
   isReservedKeystore,
   keystoreExists,
   noTerminalMessage,
   parseBooleanFlags,
   warnTestnetKeyIsUnlocked,
+  writeTestnetKeystore,
 } from "./deployerKeys.js";
 config();
 
@@ -87,6 +86,7 @@ async function importAccount() {
       process.exit(1);
     }
 
+    ensureKeystoresDir();
     const importProcess = spawn("cast", ["wallet", "import", accountName, "--interactive"], {
       stdio: "inherit",
       shell: true,
@@ -110,40 +110,53 @@ async function importAccount() {
 
 /**
  * Imports a private key (typed into cast's hidden prompt) into the testnet keystore with its known password.
- * With --force an existing testnet keystore is set aside, and restored if the import fails.
+ * With --force the new keystore replaces the existing one only once the import succeeds.
  */
-function importTestnetAccount(force) {
-  const keystorePath = join(KEYSTORES_DIR, TESTNET_KEYSTORE);
-  const backupPath = `${keystorePath}.backup`;
-  if (keystoreExists(TESTNET_KEYSTORE)) {
-    if (!force) {
-      console.error(
-        `⚠️ Testnet keystore "${TESTNET_KEYSTORE}" already exists.\n\n` +
-          "Next steps:\n" +
-          "  - Use it as-is: run `yarn account` to view its address and balances\n" +
-          "  - Replace it: run `yarn account:import --testnet --force` (back it up first with `yarn account:reveal-pk --testnet`)",
-      );
-      process.exit(1);
-    }
-    renameSync(keystorePath, backupPath);
+async function importTestnetAccount(force) {
+  if (keystoreExists(TESTNET_KEYSTORE) && !force) {
+    console.error(
+      `⚠️ Testnet keystore "${TESTNET_KEYSTORE}" already exists.\n\n` +
+        "Next steps:\n" +
+        "  - Use it as-is: run `yarn account` to view its address and balances\n" +
+        "  - Replace it: run `yarn account:import --testnet --force` (back it up first with `yarn account:reveal-pk --testnet`)",
+    );
+    process.exit(1);
   }
 
   warnTestnetKeyIsUnlocked();
-  const importProcess = spawn(
-    "cast",
-    ["wallet", "import", TESTNET_KEYSTORE, "--interactive", "--unsafe-password", TESTNET_KEYSTORE_PASSWORD],
-    { stdio: "inherit" },
+  let exitCode;
+  const imported = await writeTestnetKeystore(
+    dir =>
+      new Promise(resolve => {
+        const importProcess = spawn(
+          "cast",
+          [
+            "wallet",
+            "import",
+            TESTNET_KEYSTORE,
+            "--interactive",
+            "--unsafe-password",
+            TESTNET_KEYSTORE_PASSWORD,
+            "--keystore-dir",
+            dir,
+          ],
+          { stdio: "inherit" },
+        );
+        importProcess.on("error", () => resolve(false));
+        importProcess.on("close", code => {
+          exitCode = code;
+          resolve(code === 0);
+        });
+      }),
   );
-  importProcess.on("close", code => {
-    if (code === 0) {
-      if (existsSync(backupPath)) rmSync(backupPath);
-      console.log("\nTestnet deploys now use this keystore without asking for a password.");
-      process.exit(0);
-    }
-    if (existsSync(backupPath)) renameSync(backupPath, keystorePath);
-    console.error(`\n❌ Failed to import testnet account. Error code: ${code}`);
+  if (!imported) {
+    console.error(
+      exitCode == null ? "\n❌ Import cancelled." : `\n❌ Failed to import testnet account. Error code: ${exitCode}`,
+    );
     process.exit(1);
-  });
+  }
+  console.log("\nTestnet deploys now use this keystore without asking for a password.");
+  process.exit(0);
 }
 
 // Run the import function
