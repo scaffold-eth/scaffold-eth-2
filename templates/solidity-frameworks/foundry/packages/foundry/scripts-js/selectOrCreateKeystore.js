@@ -1,4 +1,4 @@
-import { spawnSync, spawn } from "child_process";
+import { spawn } from "child_process";
 import readline from "readline";
 import { fileURLToPath } from "url";
 import { castWalletNew, isReservedKeystore, listUserKeystores } from "./deployerKeys.js";
@@ -90,7 +90,7 @@ async function selectOrCreateKeystore() {
 
 // Run the selection if this script is called directly
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  selectKeystore()
+  selectOrCreateKeystore()
     .then(keystore => {
       console.log("\n🔑 Selected keystore:", keystore);
     })
