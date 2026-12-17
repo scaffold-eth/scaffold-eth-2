@@ -1,19 +1,17 @@
-import { spawnSync, spawn } from "child_process";
+import { spawnSync } from "child_process";
 import readline from "readline";
 import { fileURLToPath } from "url";
 import {
   TESTNET_KEYSTORE,
   TESTNET_KEYSTORE_PASSWORD,
-  ensureKeystoresDir,
   hasTerminal,
-  isReservedKeystore,
   keystoreExists,
   noTerminalMessage,
   parseCastWallets,
   parseBooleanFlags,
   warnTestnetKeyIsUnlocked,
   writeTestnetKeystore,
-  castWalletNew,
+  createPasswordKeystore,
 } from "./deployerKeys.js";
 
 const USAGE = `
@@ -75,57 +73,15 @@ async function createKeystore() {
     process.exit(1);
   }
 
-  // Create readline interface
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const keystoreName = await new Promise(resolve => rl.question("\nEnter name for new keystore: ", resolve));
+  // Close readline before cast reads the password from the terminal
+  rl.close();
 
-  try {
-    // Generate a new wallet
-    console.log("\n🔑 Generating new wallet...");
-    const { private_key: privateKey } = castWalletNew();
-
-    const keystoreName = await new Promise(resolve => {
-      rl.question("\nEnter name for new keystore: ", resolve);
-    });
-
-    if (isReservedKeystore(keystoreName.trim())) {
-      console.error(
-        `\n❌ '${keystoreName.trim()}' is reserved. Use \`yarn generate --testnet\` for the testnet keystore.`,
-      );
-      process.exit(1);
-    }
-
-    // Close readline before spawning process with inherited stdio
-    rl.close();
-    ensureKeystoresDir();
-
-    return new Promise((resolve, reject) => {
-      const importProcess = spawn("cast", ["wallet", "import", keystoreName, "--private-key", privateKey], {
-        stdio: "inherit",
-      });
-
-      importProcess.on("close", code => {
-        if (code === 0) {
-          console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
-          console.log(
-            `\nTIP: Use \`yarn account\` and select \`${keystoreName}\` keystore to check if the address is funded.`,
-          );
-          process.exit(0);
-        } else {
-          console.error("\n❌ Error importing keystore");
-          reject(new Error("Import failed"));
-        }
-      });
-    });
-  } catch (error) {
-    console.error("\n❌ Error creating keystore:", error);
-    process.exit(1);
-  } finally {
-    // Ensure readline is closed
-    if (rl) rl.close();
-  }
+  console.log("\n🔑 Generating new wallet (choose a password for the keystore)...");
+  const name = await createPasswordKeystore(keystoreName);
+  console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
+  console.log(`\nTIP: Use \`yarn account\` and select \`${name}\` keystore to check if the address is funded.`);
 }
 
 // Run the function if this script is called directly
