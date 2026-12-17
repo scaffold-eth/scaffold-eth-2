@@ -1,3 +1,4 @@
+import { spawnSync } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
@@ -25,6 +26,27 @@ const RESERVED_KEYSTORES = [LOCALHOST_KEYSTORE, TESTNET_KEYSTORE];
 export const isReservedKeystore = name => RESERVED_KEYSTORES.includes(name.toLowerCase());
 
 export const isTestnetKeystore = name => name.toLowerCase() === TESTNET_KEYSTORE;
+
+/**
+ * Runs `cast wallet new [args] --json` and returns its first wallet (`address`, plus `private_key` without a
+ * keystore dir, or `path` with one). Exits with the error if cast fails or its output can't be parsed.
+ * JSON, because cast versions differ in which lines go to stdout and stderr.
+ */
+export const castWalletNew = (args = []) => {
+  const result = spawnSync("cast", ["wallet", "new", ...args, "--json"], { encoding: "utf-8" });
+  if (result.error || result.status !== 0) {
+    console.error("\n❌ Error generating new wallet:", result.stderr || result.error);
+    process.exit(1);
+  }
+  try {
+    const [wallet] = JSON.parse(result.stdout);
+    if (wallet?.address) return wallet;
+  } catch {
+    // reported below
+  }
+  console.error(`\n❌ Could not read the output of \`cast wallet new\`:\n${result.stdout}${result.stderr}`);
+  process.exit(1);
+};
 
 /** `cast wallet new <dir>` needs the keystores directory to exist (it doesn't on a fresh machine). */
 export const ensureKeystoresDir = () => mkdirSync(KEYSTORES_DIR, { recursive: true });
@@ -103,14 +125,22 @@ export const hasTerminal = () => Boolean(process.stdin.isTTY);
 /** The yarn command the user ran, rebuilt from the yarn script name and its arguments. */
 export const userCommand = () => ["yarn", process.env.npm_lifecycle_event, ...process.argv.slice(2)].join(" ");
 
-export const noTerminalMessage = ({ command = userCommand(), testnet = false } = {}) => {
+/**
+ * `testnet`: the network is a testnet, so the message also offers the testnet keystore: how to create it, or,
+ * when `testnetDeployCommand` is given (it already exists), the command that deploys with it.
+ */
+export const noTerminalMessage = ({ command = userCommand(), testnet = false, testnetDeployCommand } = {}) => {
   const lines = [
     "🔒 This command needs an interactive terminal (to pick a keystore or type its password), and there is none.",
     "",
     "Next steps:",
     `  - Ask the user to run this in their own terminal: ${command}`,
   ];
-  if (testnet) {
+  if (testnet && testnetDeployCommand) {
+    lines.push(
+      `  - Or deploy with the testnet keystore "${TESTNET_KEYSTORE}", which needs no password: ${testnetDeployCommand}`,
+    );
+  } else if (testnet) {
     lines.push(
       "  - Or, to deploy to testnets without a password, the user can create a separate testnet key once: yarn generate --testnet",
       `    (keystore "${TESTNET_KEYSTORE}" with a known password, used only on testnets; fund it with testnet ETH only)`,

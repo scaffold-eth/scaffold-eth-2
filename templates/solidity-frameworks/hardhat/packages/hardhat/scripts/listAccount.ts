@@ -5,6 +5,7 @@ import {
   type DeployerKey,
   MAIN_KEY,
   TESTNET_KEY,
+  type KeySource,
   findKeySource,
   getHre,
   parseKeystoreArgs,
@@ -13,8 +14,8 @@ import {
 
 type NetworkInfo = { name: string; provider?: ethers.JsonRpcProvider; tier?: NetworkTier };
 
-/** Address of `key`, or undefined (with a note) if it isn't stored or can't be unlocked here. */
-const getAddress = async (key: DeployerKey): Promise<string | undefined> => {
+/** Address of `key` and where it is stored, or undefined (with a note) if it isn't stored or can't be unlocked here. */
+const getAddress = async (key: DeployerKey): Promise<{ address: string; source: KeySource } | undefined> => {
   const source = await findKeySource(key);
   if (source === undefined) {
     if (!key.dev)
@@ -36,7 +37,7 @@ const getAddress = async (key: DeployerKey): Promise<string | undefined> => {
     process.exit(1);
   }
   try {
-    return new ethers.Wallet(privateKey.trim()).address;
+    return { address: new ethers.Wallet(privateKey.trim()).address, source };
   } catch {
     console.error(`❌ Invalid private key stored under "${key.name}". Expected a 32-byte hex private key.`);
     process.exit(1);
@@ -91,16 +92,20 @@ async function main() {
   const networks = await connectNetworks();
 
   if (mainAddress) {
-    console.log("\n" + (await QRCode.toString(mainAddress, { type: "terminal", small: true })));
-    console.log(`${MAIN_KEY.label} (password-protected, all live networks):`, mainAddress, "\n");
-    await printBalances(mainAddress, networks);
+    const { address, source } = mainAddress;
+    const storage = source === "env" ? "from env var" : source === "dev" ? "no password" : "password-protected";
+    console.log("\n" + (await QRCode.toString(address, { type: "terminal", small: true })));
+    console.log(`${MAIN_KEY.label} (${storage}, all live networks):`, address, "\n");
+    await printBalances(address, networks);
   }
 
   if (testnetAddress) {
-    console.log("\n" + (await QRCode.toString(testnetAddress, { type: "terminal", small: true })));
-    console.log(`${TESTNET_KEY.label} (no password, testnets only):`, testnetAddress, "\n");
+    const { address, source } = testnetAddress;
+    const storage = source === "env" ? "from env var" : "no password";
+    console.log("\n" + (await QRCode.toString(address, { type: "terminal", small: true })));
+    console.log(`${TESTNET_KEY.label} (${storage}, testnets only):`, address, "\n");
     await printBalances(
-      testnetAddress,
+      address,
       networks.filter(network => network.tier === "testnet"),
     );
   }

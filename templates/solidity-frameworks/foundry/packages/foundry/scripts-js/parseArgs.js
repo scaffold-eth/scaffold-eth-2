@@ -77,6 +77,13 @@ if (network !== "localhost") {
   const { chainId, tier } = await getNetworkTier(network);
   const testnetKeystoreAvailable = tier === "testnet" && keystoreExists(TESTNET_KEYSTORE);
   const chainIdUnknownReason = `Couldn't read the chain ID of ${network} from its RPC (check its URL in foundry.toml, or your RPC API key)`;
+  const noTerminalOptions = {
+    testnet: tier === "testnet",
+    // Only reached with --keystore when the testnet keystore exists: point to it instead of creating it
+    testnetDeployCommand: testnetKeystoreAvailable
+      ? `yarn deploy --network ${network}${fileName === "Deploy.s.sol" ? "" : ` --file ${fileName}`}`
+      : undefined,
+  };
   // Lowercased: case-insensitive file systems (macOS, Windows) would open the same keystore
   if (keystoreArg && isTestnetKeystore(keystoreArg) && tier !== "testnet") {
     const reason =
@@ -103,7 +110,7 @@ so it is only used on testnets. Deploy with a password-protected keystore instea
     selectedKeystore = TESTNET_KEYSTORE;
   } else if (!hasTerminal()) {
     // The keystore picker and forge's password prompt both need a terminal: fail now instead of hanging
-    console.log(noTerminalMessage({ testnet: tier === "testnet" }));
+    console.log(noTerminalMessage(noTerminalOptions));
     process.exit(1);
   } else {
     try {
@@ -121,7 +128,7 @@ so it is only used on testnets. Deploy with a password-protected keystore instea
     console.log(`\n🔑 Using keystore: ${selectedKeystore}`);
     // forge prompts for the password unless ETH_PASSWORD (a password file) is set, e.g. in CI
     if (!hasTerminal() && !process.env.ETH_PASSWORD) {
-      console.log(noTerminalMessage({ testnet: tier === "testnet" }));
+      console.log(noTerminalMessage(noTerminalOptions));
       process.exit(1);
     }
   }

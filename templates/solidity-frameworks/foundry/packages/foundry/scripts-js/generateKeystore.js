@@ -12,6 +12,7 @@ import {
   parseBooleanFlags,
   warnTestnetKeyIsUnlocked,
   writeTestnetKeystore,
+  castWalletNew,
 } from "./deployerKeys.js";
 
 const USAGE = `
@@ -41,23 +42,32 @@ async function createTestnetKeystore(force) {
   warnTestnetKeyIsUnlocked();
   console.log("🔑 Generating new testnet wallet...");
   let result;
+  let address;
   const created = await writeTestnetKeystore(dir => {
     result = spawnSync(
       "cast",
-      ["wallet", "new", dir, TESTNET_KEYSTORE, "--unsafe-password", TESTNET_KEYSTORE_PASSWORD],
-      {
-        encoding: "utf-8",
-      },
+      ["wallet", "new", dir, TESTNET_KEYSTORE, "--unsafe-password", TESTNET_KEYSTORE_PASSWORD, "--json"],
+      { encoding: "utf-8" },
     );
-    return !result.error && result.status === 0;
+    if (result.error || result.status !== 0) return false;
+    // JSON, because cast versions differ in which lines go to stdout and stderr
+    try {
+      address = JSON.parse(result.stdout)[0]?.address;
+    } catch {
+      // the keystore was still written: only the address is missing from the message
+    }
+    return true;
   });
   if (!created) {
     console.error("\n❌ Error generating testnet wallet:", result.stderr || result.error);
     process.exit(1);
   }
 
-  const address = result.stdout.match(/Address:\s*(0x[0-9a-fA-F]{40})/)?.[1];
-  console.log(`\n🪄 Generated testnet wallet address: ${address}`);
+  console.log(
+    address
+      ? `\n🪄 Generated testnet wallet address: ${address}`
+      : "\n🪄 Generated the testnet wallet (run `yarn account` to see its address)",
+  );
   console.log("\nTestnet deploys now use this keystore without asking for a password. Fund it with testnet ETH.");
 }
 
@@ -76,25 +86,7 @@ async function createKeystore() {
   try {
     // Generate a new wallet
     console.log("\n🔑 Generating new wallet...");
-    const newWalletResult = spawnSync("cast", ["wallet", "new"], {
-      encoding: "utf-8",
-    });
-
-    if (newWalletResult.error || newWalletResult.status !== 0) {
-      console.error("\n❌ Error generating new wallet:", newWalletResult.stderr || newWalletResult.error);
-      process.exit(1);
-    }
-
-    const privateKey = newWalletResult.stdout
-      .split("\n")
-      .find(line => line.includes("Private key:"))
-      ?.split(":")[1]
-      ?.trim();
-
-    if (!privateKey) {
-      console.error("\n❌ Could not extract private key from output");
-      process.exit(1);
-    }
+    const { private_key: privateKey } = castWalletNew();
 
     const keystoreName = await new Promise(resolve => {
       rl.question("\nEnter name for new keystore: ", resolve);
