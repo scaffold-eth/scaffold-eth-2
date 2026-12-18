@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { spawn } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
@@ -26,24 +26,6 @@ const RESERVED_KEYSTORES = [LOCALHOST_KEYSTORE, TESTNET_KEYSTORE];
 export const isReservedKeystore = name => RESERVED_KEYSTORES.includes(name.toLowerCase());
 
 export const isTestnetKeystore = name => name.toLowerCase() === TESTNET_KEYSTORE;
-
-/**
- * Runs `cast wallet new [args] --json` and returns its first wallet (`address`, plus `private_key` without a
- * keystore dir, or `path` with one). Exits with the error if cast fails or its output can't be parsed.
- * JSON, because cast versions differ in which lines go to stdout and stderr.
- */
-export const castWalletNew = (args = []) => {
-  const result = spawnSync("cast", ["wallet", "new", ...args, "--json"], { encoding: "utf-8" });
-  if (result.error || result.status !== 0) {
-    console.error("\n❌ Error generating new wallet:", result.stderr || result.error);
-    process.exit(1);
-  }
-  const [wallet] = parseCastWallets(result.stdout);
-  if (wallet?.address) return wallet;
-  // Not the output itself: it contains the new private key
-  console.error("\n❌ Could not read the output of `cast wallet new --json`. Please check your Foundry version.");
-  process.exit(1);
-};
 
 /**
  * Wallets from `cast wallet new --json`: a plain array up to cast 1.5, then wrapped in an envelope
@@ -84,6 +66,51 @@ export const writeTestnetKeystore = async createKeystore => {
 };
 
 export const keystoreExists = name => existsSync(join(KEYSTORES_DIR, name));
+
+/**
+ * Creates a new password-protected keystore `name` with `cast wallet new <dir> <name>`: cast generates the key,
+ * asks for the password and writes the keystore itself, so the private key never shows up in argv or our output.
+ * Returns the name it was saved under, or exits with the reason.
+ */
+export const createPasswordKeystore = async rawName => {
+  const name = rawName.trim();
+  if (!name) {
+    console.error("\n❌ The keystore name can't be empty");
+    process.exit(1);
+  }
+  // scaffold-eth-default (localhost) and scaffold-eth-testnet (`--testnet`) are reserved
+  if (isReservedKeystore(name)) {
+    console.error(`\n❌ '${name}' is reserved. Use \`yarn generate --testnet\` for the testnet keystore.`);
+    process.exit(1);
+  }
+  // Not a path, and not a flag: cast would read `--unsafe-password=x` or `--json` as options
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(name)) {
+    console.error(`\n❌ '${name}' is not a valid keystore name: use letters, numbers, - or _ (not starting with -)`);
+    process.exit(1);
+  }
+  // cast < 1.8 would silently overwrite it, newer cast asks (case-insensitive file systems included)
+  if (keystoreExists(name)) {
+    console.error(`\n❌ Keystore '${name}' already exists in ~/.foundry/keystores. Pick another name.`);
+    process.exit(1);
+  }
+
+  ensureKeystoresDir();
+  console.log("\n🔑 Generating new wallet (choose a password for the keystore)...");
+  const code = await new Promise(resolve => {
+    const child = spawn("cast", ["wallet", "new", KEYSTORES_DIR, name], { stdio: "inherit" });
+    // e.g. cast is not installed
+    child.on("error", error => {
+      console.error(`\n❌ Couldn't run cast: ${error.message}`);
+      resolve(1);
+    });
+    child.on("close", resolve);
+  });
+  if (code !== 0) {
+    console.error(code == null ? "\n❌ Cancelled." : `\n❌ Error creating keystore '${name}'`);
+    process.exit(1);
+  }
+  return name;
+};
 
 /** Password-protected keystores the user created (everything but the localhost and testnet ones). */
 export const listUserKeystores = () =>

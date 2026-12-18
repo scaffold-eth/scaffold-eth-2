@@ -1,7 +1,6 @@
-import { spawn } from "child_process";
 import readline from "readline";
 import { fileURLToPath } from "url";
-import { castWalletNew, isReservedKeystore, listUserKeystores } from "./deployerKeys.js";
+import { createPasswordKeystore, listUserKeystores } from "./deployerKeys.js";
 
 async function selectOrCreateKeystore() {
   // Create readline interface only when function is called
@@ -34,40 +33,16 @@ async function selectOrCreateKeystore() {
     const selection = parseInt(answer);
 
     if (selection === 0) {
-      const { private_key: privateKey } = castWalletNew();
-
       const keystoreName = await new Promise(resolve => {
         rl.question("\nEnter name for new keystore: ", resolve);
       });
-
-      if (isReservedKeystore(keystoreName.trim())) {
-        console.error(
-          `\n❌ '${keystoreName.trim()}' is reserved. Use \`yarn generate --testnet\` for the testnet keystore.`,
-        );
-        process.exit(1);
-      }
-
-      // Close readline before spawning process with inherited stdio
+      // Close readline before cast reads the password from the terminal
       rl.close();
 
-      return new Promise((resolve, reject) => {
-        const importProcess = spawn("cast", ["wallet", "import", keystoreName, "--private-key", privateKey], {
-          stdio: "inherit",
-        });
-
-        importProcess.on("close", code => {
-          if (code === 0) {
-            console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
-            console.log(
-              `\nTIP: Use \`yarn account\` and select \`${keystoreName}\` keystore to check if the address is funded.`,
-            );
-            process.exit(0);
-          } else {
-            console.error("\n❌ Error importing keystore");
-            reject(new Error("Import failed"));
-          }
-        });
-      });
+      const name = await createPasswordKeystore(keystoreName);
+      console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
+      console.log(`\nTIP: Use \`yarn account\` and select \`${name}\` keystore to check if the address is funded.`);
+      process.exit(0);
     }
 
     if (isNaN(selection) || selection < 1 || selection > keystores.length) {
