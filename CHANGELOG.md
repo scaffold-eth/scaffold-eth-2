@@ -1,5 +1,37 @@
 # create-eth
 
+## 3.0.0
+
+`create-eth` 3.0 ships major improvements for working with agents, alongside Next.js 16.5 and Hardhat 3's native encrypted keystore.
+
+Scaffold-ETH now ships with [ETHSkills](https://ethskills.com) alongside our updated skills and `AGENTS.md`. We also tightened the codebase and defaults so agents get clear feedback when they build and run commands.
+
+### ETHSkills and agent feedback
+
+- **21 [ETHSkills](https://ethskills.com) built into every project** ([#1365](https://github.com/scaffold-eth/scaffold-eth-2/pull/1365), [#1391](https://github.com/scaffold-eth/scaffold-eth-2/pull/1391)): vendored in `.agents/skills/` alongside Scaffold-ETH's own updated skills, linked into `.claude/skills/` for Claude Code, and pinned in `skills-lock.json`. Run `yarn skills update` anytime to pull newer versions from upstream.
+- **Tighter `AGENTS.md` and local Next.js docs** ([#1365](https://github.com/scaffold-eth/scaffold-eth-2/pull/1365), [#1381](https://github.com/scaffold-eth/scaffold-eth-2/pull/1381)): root `AGENTS.md` stays short and points agents to `.agents/skills/`, while `packages/nextjs/AGENTS.md` points them to Next.js 16.5's version-matched local docs in `node_modules/next/dist/docs/`.
+- **Clearer feedback from the scripts themselves** ([#1360](https://github.com/scaffold-eth/scaffold-eth-2/pull/1360), [#1378](https://github.com/scaffold-eth/scaffold-eth-2/pull/1378), [#1358](https://github.com/scaffold-eth/scaffold-eth-2/pull/1358)): live Hardhat deploys print exact next steps when no key is set instead of falling back to account #0, `yarn ipfs` clears stale dev types and warns if metadata still points at localhost, and `yarn vercel` deploys from the monorepo root with the workspace lockfile.
+
+### Next.js 16.5
+
+The frontend template moves to Next.js 16.5, React 19.3, and ESLint 10 ([#1381](https://github.com/scaffold-eth/scaffold-eth-2/pull/1381)). Next.js 16.5 brings faster Turbopack production builds with automatic `.next` cache cleanup, built-in bundle analysis (`next build --analyze`), and version-matched docs for agents. Tailwind CSS now runs through `@tailwindcss/turbopack` with no PostCSS config, `yarn next:check-types` runs `next typegen` before `tsc`, and legacy Pages Router types are gone.
+
+### Hardhat 3 native keystore
+
+Hardhat deployer keys move from `packages/hardhat/.env` to Hardhat 3's built-in encrypted keystore under `SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY` ([#1378](https://github.com/scaffold-eth/scaffold-eth-2/pull/1378)). `yarn generate`, `yarn account:import`, `yarn account`, and `yarn account:reveal-pk` keep the same interface, with `--force` required to overwrite an existing key, no silent fallback to Hardhat account #0 on live networks, and live deploy confirmation prompts (`--skip-prompts` to skip).
+
+### Fixes and other changes
+
+- **Contract bytecode checks in `useDeployedContractInfo`** ([#1369](https://github.com/scaffold-eth/scaffold-eth-2/pull/1369)): verifies code onchain with `useBytecode`, shows "No contract found" for empty addresses in Debug Contracts, and polls missing contracts on `pollingInterval` so a fresh `yarn deploy` shows up without a reload.
+- **Root `yarn vercel` deploys** ([#1358](https://github.com/scaffold-eth/scaffold-eth-2/pull/1358)): deploys from the monorepo root so Vercel uses the project's `yarn.lock`, `resolutions`, and `.yarnrc.yml`.
+- **Node-based `yarn ipfs` script** ([#1360](https://github.com/scaffold-eth/scaffold-eth-2/pull/1360)): clears stale dev types before building, warns on localhost metadata, and keeps the keystore password prompt visible.
+- **Template cleanup** ([#1367](https://github.com/scaffold-eth/scaffold-eth-2/pull/1367)): fixes Fast Refresh reloads when editing `Header.tsx`, removes a stale "not localhost" toast in Block Explorer after switching back to Hardhat, and adds accessible names to icon-only controls.
+- **Lean npm package and dependency age-gate pins** ([#1370](https://github.com/scaffold-eth/scaffold-eth-2/pull/1370), [#1387](https://github.com/scaffold-eth/scaffold-eth-2/pull/1387)): publishes only `bin`, `dist`, and `templates` to npm, and pins `@scaffold-ui/*` and `burner-connector` to exact versions so newer releases still pass Yarn's 7-day `npmMinimalAgeGate`.
+
+### One repository
+
+`create-eth` now lives in [scaffold-eth/scaffold-eth-2](https://github.com/scaffold-eth/scaffold-eth-2) ([#1338](https://github.com/scaffold-eth/scaffold-eth-2/pull/1338)), and the old `scaffold-eth/create-eth` repo is archived. `npx create-eth@latest` works the same way. The last runnable root-app checkout stays frozen at the [`cloneable-se-2`](https://github.com/scaffold-eth/scaffold-eth-2/tree/cloneable-se-2) tag.
+
 ## 3.0.0-beta.2
 
 ### Hardhat deployer keystore
