@@ -1,5 +1,27 @@
 # create-eth
 
+## 3.0.0
+
+### Major Changes
+
+- ad12187: create-eth now lives in the [scaffold-eth-2](https://github.com/scaffold-eth/scaffold-eth-2) repository. The `npx create-eth@latest` command and the generated projects work the same way.
+
+### Minor Changes
+
+- ae3dec8: New projects ship with 21 [ETHSkills](https://github.com/austintgriffith/ethskills) next to the Scaffold-ETH 2 skills in `.agents/skills/`, pinned in `skills-lock.json`. Run `yarn skills update` to refresh them. `create-eth` also links every skill into `.claude/skills/` for Claude Code.
+- 2a8358d: Hardhat deployer keys move to Hardhat's built-in encrypted keystore (`configVariable(deployerKeyName)`, defaulting to `SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY`). `yarn generate` and `yarn account:import` store the key in Hardhat's password-protected keystore (`--force` to overwrite), live deploys no longer fall back to Hardhat account #0, and `yarn deploy` runs `hardhat compile && hardhat deploy --no-compile` (hardhat-deploy 2.7.1, rocketh 0.29.2) so live deploys ask for confirmation unless `--skip-prompts` is passed.
+
+### Patch Changes
+
+- 18a9abc: Pin `@scaffold-ui/*` and `burner-connector` to exact versions in `packages/nextjs/package.json` and `.yarnrc.yml` (`npmPreapprovedPackages`), so unapproved newer releases still go through Yarn's 7-day `npmMinimalAgeGate`.
+- bbd073c: `useDeployedContractInfo` checks the contract's code with wagmi's `useBytecode`. The status belongs to the current contract and network and reads as loading until that pair is checked. An address with no code now counts as not deployed, so Debug Contracts shows "No contract found" instead of blank reads. A missing contract is checked again every `pollingInterval`, so a `yarn deploy` to the same address is picked up without a reload. `useScaffoldWatchContractEvent` starts watching only after the contract is found. The unused `ContractCodeStatus` enum is removed from `utils/scaffold-eth/contract.ts`.
+- 19a8262: `yarn ipfs` runs from a Node script: it clears stale dev types before building, warns when the metadata points at localhost, and shows the keystore password prompt.
+- b87c7e8: Update the Next.js template to Next.js 16.5 and its current defaults: ESLint 10, Tailwind CSS through the `@tailwindcss/turbopack` loader instead of a PostCSS config, `next.config.ts` with `export default`, `next typegen` before the type check, pages without the Pages Router `NextPage` type, and `@types/react-dom` so imports from `react-dom` are typed. The x402 skill no longer needs its note about upgrading `next`.
+- 8a06464: Publish only what the CLI runs: `bin`, `dist` and `templates`. The npm package no longer carries the repository's source, workflows and tooling config.
+- fefd5de: Fix React Doctor findings in the Next.js template: Fast Refresh no longer reloads the page when `components/Header.tsx` changes, the block explorer no longer shows a wrong "not localhost" toast after switching back to Hardhat, and icon-only controls get accessible names. `<html>` gets `lang="en"`, and the `htmlClassNames` and `globalClassNames` args from several extensions are joined with a space. `menuLinks` (`components/Header.tsx`) and `queryClient` (`components/ScaffoldEthAppWithProviders.tsx`) are no longer exported.
+- b86a81a: Refresh the vendored [ETHSkills](https://github.com/austintgriffith/ethskills) in `templates/base` to commit `6dfd325` (`austintgriffith/ethskills#187`). The update refreshes `frontend-playbook`, `noir`, `orchestration`, and `qa` to match current Scaffold-ETH 2 behavior, and all 21 ETHSkills stay tracked in `templates/base/skills-lock.json`.
+- 77d6cb4: `yarn vercel` deploys from the monorepo root, so Vercel installs with the project's `yarn.lock`, `resolutions` and `.yarnrc.yml`
+
 ## 3.0.0-beta.2
 
 ### Hardhat deployer keystore
