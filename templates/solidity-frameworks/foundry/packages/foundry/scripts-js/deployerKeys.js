@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "fs";
 import { homedir } from "os";
-import { basename, dirname, join } from "path";
+import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { parse } from "toml";
 import { createPublicClient, http } from "viem";
@@ -83,17 +83,19 @@ export const createPasswordKeystore = async rawName => {
     console.error(`\n❌ '${name}' is reserved. Use \`yarn generate --testnet\` for the testnet keystore.`);
     process.exit(1);
   }
-  if (name !== basename(name) || name.startsWith(".")) {
-    console.error(`\n❌ '${name}' is not a valid keystore name: use letters, numbers, - or _`);
+  // Not a path, and not a flag: cast would read `--unsafe-password=x` or `--json` as options
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(name)) {
+    console.error(`\n❌ '${name}' is not a valid keystore name: use letters, numbers, - or _ (not starting with -)`);
     process.exit(1);
   }
-  // `cast wallet new` would silently overwrite it (case-insensitive file systems included)
+  // cast < 1.8 would silently overwrite it, newer cast asks (case-insensitive file systems included)
   if (keystoreExists(name)) {
     console.error(`\n❌ Keystore '${name}' already exists in ~/.foundry/keystores. Pick another name.`);
     process.exit(1);
   }
 
   ensureKeystoresDir();
+  console.log("\n🔑 Generating new wallet (choose a password for the keystore)...");
   const code = await new Promise(resolve => {
     const child = spawn("cast", ["wallet", "new", KEYSTORES_DIR, name], { stdio: "inherit" });
     child.on("error", () => resolve(1));

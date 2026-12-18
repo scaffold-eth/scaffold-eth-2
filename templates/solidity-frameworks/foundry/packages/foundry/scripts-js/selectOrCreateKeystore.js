@@ -39,7 +39,6 @@ async function selectOrCreateKeystore() {
       // Close readline before cast reads the password from the terminal
       rl.close();
 
-      console.log("\n🔑 Generating new wallet (choose a password for the keystore)...");
       const name = await createPasswordKeystore(keystoreName);
       console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
       console.log(`\nTIP: Use \`yarn account\` and select \`${name}\` keystore to check if the address is funded.`);
