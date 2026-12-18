@@ -1,0 +1,58 @@
+{
+  "hardhat": {
+    "sha": "b4eee4dc6e02417deca554733595261eb5030265",
+    "files": [
+      "faucet-modal.png",
+      "home-after-faucet.png",
+      "debug-after-write.png",
+      "debug-read-with-args.png",
+      "explorer-list.png",
+      "explorer-transaction.png",
+      "explorer-contract.png",
+      "explorer-contract-code.png",
+      "explorer-contract-storage.png",
+      "explorer-contract-logs.png",
+      "explorer-account.png",
+      "explorer-page-2.png",
+      "wallet-dropdown.png",
+      "wallet-qr-code.png",
+      "wallet-reveal-private-key.png",
+      "wallet-connect-modal.png",
+      "home-dark.png",
+      "mobile-home.png",
+      "mobile-menu.png",
+      "mobile-debug.png",
+      "known-layout-debug-desktop.png",
+      "known-layout-debug-mobile.png",
+      "known-layout-explorer-mobile.png"
+    ]
+  },
+  "foundry": {
+    "sha": "b4eee4dc6e02417deca554733595261eb5030265",
+    "files": [
+      "faucet-modal.png",
+      "home-after-faucet.png",
+      "debug-after-write.png",
+      "debug-read-with-args.png",
+      "explorer-list.png",
+      "explorer-transaction.png",
+      "explorer-contract.png",
+      "explorer-contract-code.png",
+      "explorer-contract-storage.png",
+      "explorer-contract-logs.png",
+      "explorer-account.png",
+      "explorer-page-2.png",
+      "wallet-dropdown.png",
+      "wallet-qr-code.png",
+      "wallet-reveal-private-key.png",
+      "wallet-connect-modal.png",
+      "home-dark.png",
+      "mobile-home.png",
+      "mobile-menu.png",
+      "mobile-debug.png",
+      "known-layout-debug-desktop.png",
+      "known-layout-debug-mobile.png",
+      "known-layout-explorer-mobile.png"
+    ]
+  }
+}
