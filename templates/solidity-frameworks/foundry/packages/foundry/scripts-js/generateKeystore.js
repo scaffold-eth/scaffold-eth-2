@@ -9,6 +9,7 @@ import {
   isReservedKeystore,
   keystoreExists,
   noTerminalMessage,
+  parseCastWallets,
   parseBooleanFlags,
   warnTestnetKeyIsUnlocked,
   writeTestnetKeystore,
@@ -50,12 +51,9 @@ async function createTestnetKeystore(force) {
       { encoding: "utf-8" },
     );
     if (result.error || result.status !== 0) return false;
-    // JSON, because cast versions differ in which lines go to stdout and stderr
-    try {
-      address = JSON.parse(result.stdout)[0]?.address;
-    } catch {
-      // the keystore was still written: only the address is missing from the message
-    }
+    // JSON, because cast versions differ in which lines go to stdout and stderr.
+    // If it can't be read, the keystore was still written: only the address is missing from the message.
+    address = parseCastWallets(result.stdout)[0]?.address;
     return true;
   });
   if (!created) {

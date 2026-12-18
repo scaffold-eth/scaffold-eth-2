@@ -38,14 +38,25 @@ export const castWalletNew = (args = []) => {
     console.error("\n❌ Error generating new wallet:", result.stderr || result.error);
     process.exit(1);
   }
-  try {
-    const [wallet] = JSON.parse(result.stdout);
-    if (wallet?.address) return wallet;
-  } catch {
-    // reported below
-  }
-  console.error(`\n❌ Could not read the output of \`cast wallet new\`:\n${result.stdout}${result.stderr}`);
+  const [wallet] = parseCastWallets(result.stdout);
+  if (wallet?.address) return wallet;
+  // Not the output itself: it contains the new private key
+  console.error("\n❌ Could not read the output of `cast wallet new --json`. Please check your Foundry version.");
   process.exit(1);
+};
+
+/**
+ * Wallets from `cast wallet new --json`: a plain array up to cast 1.5, then wrapped in an envelope
+ * (`{ "schema_version": 1, "success": true, "data": [...] }`). Empty if the output can't be parsed.
+ */
+export const parseCastWallets = stdout => {
+  try {
+    const parsed = JSON.parse(stdout);
+    const wallets = Array.isArray(parsed) ? parsed : parsed?.data;
+    return Array.isArray(wallets) ? wallets : [];
+  } catch {
+    return [];
+  }
 };
 
 /** `cast wallet new <dir>` needs the keystores directory to exist (it doesn't on a fresh machine). */
