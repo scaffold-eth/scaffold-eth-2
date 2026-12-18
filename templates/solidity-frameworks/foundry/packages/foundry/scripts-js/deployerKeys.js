@@ -98,7 +98,11 @@ export const createPasswordKeystore = async rawName => {
   console.log("\n🔑 Generating new wallet (choose a password for the keystore)...");
   const code = await new Promise(resolve => {
     const child = spawn("cast", ["wallet", "new", KEYSTORES_DIR, name], { stdio: "inherit" });
-    child.on("error", () => resolve(1));
+    // e.g. cast is not installed
+    child.on("error", error => {
+      console.error(`\n❌ Couldn't run cast: ${error.message}`);
+      resolve(1);
+    });
     child.on("close", resolve);
   });
   if (code !== 0) {
