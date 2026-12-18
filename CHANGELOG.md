@@ -4,7 +4,7 @@
 
 `create-eth` 3.0 ships major improvements for working with agents, alongside Next.js 16.5 and Hardhat 3's native encrypted keystore.
 
-Rather than stopping at prompt files, we bundled [ETHSkills](https://ethskills.com) directly into new projects, updated our own skills and `AGENTS.md`, and tightened the scripts and defaults so agents get clear feedback straight from the codebase.
+Scaffold-ETH now ships with [ETHSkills](https://ethskills.com) alongside our updated skills and `AGENTS.md`. We also tightened the codebase and defaults so agents get clear feedback when they build and run commands.
 
 ### ETHSkills and agent feedback
 
