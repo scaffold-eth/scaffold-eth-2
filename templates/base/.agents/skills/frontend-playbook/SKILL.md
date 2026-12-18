@@ -12,15 +12,15 @@ Follow this workflow; do not treat a green build or successful upload as proof t
 When the user wants Scaffold-ETH 2 or has not selected a stack for a conventional contract-plus-frontend dApp, use its generator:
 
 ```bash
-npx create-eth@2.0.23 # Tested version; update deliberately
+npx create-eth@latest
 ```
 
-Use the generated Foundry/Next.js monorepo, wallet integration, contract hooks, and components. Respect an explicitly requested alternative stack.
+Use the generated Scaffold-ETH 2 monorepo (Foundry or Hardhat + Next.js), wallet integration, contract hooks, and components. Respect an explicitly requested alternative stack.
 
 ## Choose the local chain deliberately
 
 - Use `yarn chain` for isolated contracts, mocks, and unit tests.
-- Use `yarn fork --network <chain>` when behavior depends on deployed protocols, tokens, balances, or other real chain state.
+- Use `yarn fork --network <chain>` in Foundry (in Hardhat, `yarn fork` takes no network arg and forks `forking.url` in `hardhat.config.ts`) when behavior depends on deployed protocols, tokens, balances, or other real chain state.
 - In fork mode, point the frontend at the local network (`chains.foundry`, or `chains.hardhat` in the Hardhat flavor; chain ID 31337), not the upstream chain being copied. Switch to the real target chain only for a real deployment.
 
 A fork also grants powers the real chain does not. Fund demo identities from state that already exists rather than deploying a mock token:
@@ -40,6 +40,13 @@ cast rpc anvil_setIntervalMining 1
 ```
 
 For a frozen live demo, enable interval mining. Mining a single block with `evm_mine` restamps `block.timestamp` once and it freezes again immediately; manual mining and `evm_increaseTime` are for controlled single-step tests, not a running demo. Add `--block-time 1` to the fork script when the project should always run that way.
+
+In Hardhat, use the `hardhat_*` equivalents (`hardhat_impersonateAccount`, `hardhat_setBalance`, `hardhat_setStorageAt`) and `evm_setIntervalMining` (milliseconds) or `mining.interval` in `hardhat.config.ts`. Hardhat rejects `cast send` and `cast call` (`duplicate field data`), so send impersonated transfers through `cast rpc`:
+
+```bash
+cast rpc hardhat_impersonateAccount <whale>
+cast rpc eth_sendTransaction '{"from":"<whale>","to":"<token>","data":"'$(cast calldata "transfer(address,uint256)" <demo-account> <amount>)'"}'
+```
 
 ## Build a static IPFS release
 
