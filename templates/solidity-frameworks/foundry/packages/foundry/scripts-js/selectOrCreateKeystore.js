@@ -1,8 +1,7 @@
-import { readdirSync, existsSync } from "fs";
-import { join } from "path";
-import { spawnSync, spawn } from "child_process";
+import { spawn } from "child_process";
 import readline from "readline";
 import { fileURLToPath } from "url";
+import { castWalletNew, isReservedKeystore, listUserKeystores } from "./deployerKeys.js";
 
 async function selectOrCreateKeystore() {
   // Create readline interface only when function is called
@@ -11,12 +10,9 @@ async function selectOrCreateKeystore() {
     output: process.stdout,
   });
 
-  const keystorePath = join(process.env.HOME, ".foundry", "keystores");
-
   try {
-    const keystores = existsSync(keystorePath)
-      ? readdirSync(keystorePath).filter(keystore => keystore !== "scaffold-eth-default")
-      : [];
+    // The localhost and testnet keystores are picked automatically, never from this list
+    const keystores = listUserKeystores();
 
     if (keystores.length === 0) {
       console.log("\n❌ No keystores found in ~/.foundry/keystores, please select 0 to create a new keystore");
@@ -38,29 +34,18 @@ async function selectOrCreateKeystore() {
     const selection = parseInt(answer);
 
     if (selection === 0) {
-      const newWalletResult = spawnSync("cast", ["wallet", "new"], {
-        encoding: "utf-8",
-      });
-
-      if (newWalletResult.error || newWalletResult.status !== 0) {
-        console.error("\n❌ Error generating new wallet:", newWalletResult.stderr || newWalletResult.error);
-        process.exit(1);
-      }
-
-      const privateKey = newWalletResult.stdout
-        .split("\n")
-        .find(line => line.includes("Private key:"))
-        ?.split(":")[1]
-        ?.trim();
-
-      if (!privateKey) {
-        console.error("\n❌ Could not extract private key from output");
-        process.exit(1);
-      }
+      const { private_key: privateKey } = castWalletNew();
 
       const keystoreName = await new Promise(resolve => {
         rl.question("\nEnter name for new keystore: ", resolve);
       });
+
+      if (isReservedKeystore(keystoreName.trim())) {
+        console.error(
+          `\n❌ '${keystoreName.trim()}' is reserved. Use \`yarn generate --testnet\` for the testnet keystore.`,
+        );
+        process.exit(1);
+      }
 
       // Close readline before spawning process with inherited stdio
       rl.close();
@@ -105,7 +90,7 @@ async function selectOrCreateKeystore() {
 
 // Run the selection if this script is called directly
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  selectKeystore()
+  selectOrCreateKeystore()
     .then(keystore => {
       console.log("\n🔑 Selected keystore:", keystore);
     })

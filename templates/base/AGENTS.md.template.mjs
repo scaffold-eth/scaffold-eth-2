@@ -54,10 +54,11 @@ yarn compile        # Compile Solidity contracts
 yarn verify --network <network>
 
 # Account management (works for both)
-yarn generate            # Generate new deployer account
-yarn account:import      # Import existing private key
-yarn account             # View current account info
-yarn account:reveal-pk   # Print the deployer private key
+yarn generate            # Generate new deployer account (password-protected)
+yarn generate --testnet  # Generate a passwordless deployer account used only on testnets
+yarn account:import      # Import existing private key (add --testnet for the testnet account)
+yarn account             # View deployer accounts and balances
+yarn account:reveal-pk   # Print the deployer private key (add --testnet for the testnet account)
 
 # Deploy to live network
 yarn deploy --network <network>   # e.g., sepolia, mainnet, base
@@ -84,6 +85,7 @@ yarn vercel --prod # for deployment of frontend
   - \`yarn deploy --tags MyContract\`
 - Deployer accounts live in Hardhat's global per-user encrypted keystore, not \`.env\`:
   - \`yarn generate\` / \`yarn account:import\` save \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` in Hardhat's password-protected keystore (\`--force\` overwrites an existing key globally across projects sharing it). Live-network deploys and account commands prompt for that password in a terminal; ask the user to run them, or set \`SCAFFOLD_ETH_DEPLOYER_PRIVATE_KEY\` as an env var in CI.
+  - With \`--testnet\`, they save \`SCAFFOLD_ETH_TESTNET_DEPLOYER_PRIVATE_KEY\` in Hardhat's development keystore, without a password. Testnets (chain ID marked \`testnet\` in viem) use it when it exists, so testnet deploys need no password; mainnets and unknown chains never use it.
   - On a live network \`yarn deploy\` asks for confirmation. Without a terminal it fails and names \`--skip-prompts\`; confirm the target network with the user before passing \`--skip-prompts\`.
 
 #### Foundry Flavor
@@ -95,6 +97,14 @@ yarn vercel --prod # for deployment of frontend
 - Config: \`packages/foundry/foundry.toml\`
 - Deploying a specific contract:
   - Create a separate deployment script and run \`yarn deploy --file DeployYourContract.s.sol\`
+- Deployer accounts are Foundry keystores in \`~/.foundry/keystores\`:
+  - On a live network \`yarn deploy\` asks which keystore to use and its password (or pass \`--keystore <name>\`); both need a terminal, so ask the user to run it. In CI, pass \`--keystore <name>\` and set \`ETH_PASSWORD\` to a password file.
+  - \`yarn generate --testnet\` creates the \`scaffold-eth-testnet\` keystore with a known password. Testnets (chain ID marked \`testnet\` in viem) use it when it exists, without prompting; mainnets and unknown chains never use it.
+
+#### Deployer Keys (Both Flavors)
+
+- localhost never needs a password. Live networks use the password-protected deployer account, unless the network is a testnet and the user created the testnet account (\`yarn generate --testnet\`).
+- Without an interactive terminal, commands that need a password fail right away and print the command to ask the user to run. On a testnet they also suggest \`yarn generate --testnet\`: suggest it to the user rather than running it yourself, since that account has no password and should only ever hold testnet funds.
 
 #### Both Flavors
 
