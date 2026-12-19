@@ -202,7 +202,7 @@ If your organization has created an extension and you'd like to add it to create
 
 Extensions are organized in `src/extensions/` by category:
 
-- **`create-eth-extensions.ts`** - Core extensions from scaffold-eth organization
+- **`create-eth-extensions.ts`** - Extensions from the scaffold-eth organization (deprecated, no new entries)
 - **`challenges.ts`** - SpeedRunEthereum challenge extensions
 - **`organizations.ts`** - Third-party organization extensions (your extension goes here!)
 
