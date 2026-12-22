@@ -138,7 +138,7 @@ const deployerPrivateKey = configVariable(deployerKeyName);
 
 // If not set, it uses ours Alchemy's default API key.
 // You can get your own at https://dashboard.alchemyapi.io
-const providerApiKey = process.env.ALCHEMY_API_KEY || "IZYEU2cWBgnFmgiTAgpWD";
+const providerApiKey = process.env.ALCHEMY_API_KEY || "alch_POFG1pxL3l8M1WB7WHNS-";
 
 export const etherscanApiKey = process.env.ETHERSCAN_API_KEY || "DNXJA8RX2Q3VZ4URQIWP7Z68CJXQZSC6AW";
 
