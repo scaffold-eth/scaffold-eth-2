@@ -7,7 +7,7 @@ const contents = () =>
 # but we recommend getting your own API Keys for Production Apps.
 
 # Alchemy rpc URL is used while deploying the contracts to some testnets/mainnets, checkout \`foundry.toml\` for it's use.
-ALCHEMY_API_KEY=IZYEU2cWBgnFmgiTAgpWD
+ALCHEMY_API_KEY=alch_POFG1pxL3l8M1WB7WHNS-
 
 # Etherscan API key is used to verify the contract on etherscan.
 ETHERSCAN_API_KEY=DNXJA8RX2Q3VZ4URQIWP7Z68CJXQZSC6AW
