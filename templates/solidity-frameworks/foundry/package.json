@@ -1,15 +1,15 @@
 {
   "scripts": {
-    "account": "yarn foundry:account",
-    "account:generate": "yarn foundry:generate",
-    "account:import": "yarn foundry:account-import",
+    "account": "yarn workspace @se-2/foundry account",
+    "account:generate": "yarn workspace @se-2/foundry account:generate",
+    "account:import": "yarn workspace @se-2/foundry account:import",
     "account:reveal-pk": "yarn workspace @se-2/foundry account:reveal-pk",
-    "chain": "yarn foundry:chain",
-    "compile": "yarn foundry:compile",
-    "deploy": "yarn foundry:deploy",
-    "fork": "yarn foundry:fork",
-    "format": "yarn next:format && yarn foundry:format",
-    "flatten": "yarn foundry:flatten",
+    "chain": "yarn workspace @se-2/foundry chain",
+    "compile": "yarn workspace @se-2/foundry compile",
+    "deploy": "yarn workspace @se-2/foundry deploy",
+    "fork": "yarn workspace @se-2/foundry fork",
+    "format": "yarn workspace @se-2/nextjs format && yarn workspace @se-2/foundry format",
+    "flatten": "yarn workspace @se-2/foundry flatten",
     "foundry:account": "yarn workspace @se-2/foundry account",
     "foundry:account-import": "yarn workspace @se-2/foundry account:import",
     "foundry:clean": "yarn workspace @se-2/foundry clean",
@@ -24,9 +24,9 @@
     "foundry:lint": "yarn workspace @se-2/foundry lint",
     "foundry:test": "yarn workspace @se-2/foundry test",
     "foundry:verify": "yarn workspace @se-2/foundry verify",
-    "generate": "yarn foundry:generate",
-    "lint": "yarn next:lint && yarn foundry:lint",
-    "test": "yarn foundry:test",
-    "verify": "yarn foundry:verify"
+    "generate": "yarn workspace @se-2/foundry account:generate",
+    "lint": "yarn workspace @se-2/nextjs lint && yarn workspace @se-2/foundry lint",
+    "test": "yarn workspace @se-2/foundry test",
+    "verify": "yarn workspace @se-2/foundry verify"
   }
 }
