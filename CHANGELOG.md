@@ -1,5 +1,12 @@
 # create-eth
 
+## 3.0.1
+
+### Patch Changes
+
+- 800ed79: Root scripts (`yarn deploy`, `yarn chain`, `yarn compile`, `yarn test`, `yarn format`, `yarn lint`, ...) now call their workspace directly instead of going through an extra `yarn hardhat:*` / `yarn foundry:*` / `yarn next:*` alias, saving one Yarn startup (~0.5s) per command. The prefixed aliases are kept.
+- 4fc7f4e: Roll the default Alchemy API key used by the Next.js, Hardhat and Foundry templates.
+
 ## 3.0.0
 
 `create-eth` 3.0 ships major improvements for working with agents, alongside Next.js 16.5 and Hardhat 3's native encrypted keystore.
