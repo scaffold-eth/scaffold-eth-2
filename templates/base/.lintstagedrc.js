@@ -5,10 +5,10 @@ const buildNextEslintCommand = (filenames) =>
     .map((f) => path.relative(path.join("packages", "nextjs"), f))
     .join(" ")}`;
 
-const checkTypesNextCommand = () => "yarn next:check-types";
+const checkTypesNextCommand = () => "yarn workspace @se-2/nextjs check-types";
 
 const buildHardhatEslintCommand = (filenames) =>
-  `yarn hardhat:lint-staged --fix ${filenames
+  `yarn workspace @se-2/hardhat lint-staged --fix ${filenames
     .map((f) => path.relative(path.join("packages", "hardhat"), f))
     .join(" ")}`;
 
