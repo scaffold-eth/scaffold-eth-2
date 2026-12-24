@@ -1,0 +1,152 @@
+{
+  "skills": {
+    "addresses": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "8b5a101e40b737e615242fad3975bf3cd45db2dddbd8cbaf1b76989029606447",
+      "skillPath": "addresses/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "audit": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "e4adc1beb6914e8fa9aafbab50b07fb08bd4be7735770ba5012c9a5c50682b3d",
+      "skillPath": "audit/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "building-blocks": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "00093ed43e98e8cc94daae8a63eed620830b360df375fd0ad879c258fbe333b8",
+      "skillPath": "building-blocks/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "concepts": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "a949d2d646ce0929826a8ea64b041a8e7ba0d7b0e866530419c0e74a10538cb0",
+      "skillPath": "concepts/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "crops": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "2600695c1dddba72239aaa363dfd0f248d69c3d76b06d845aaf1cf7fe08a8ad3",
+      "skillPath": "crops/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "frontend-playbook": {
+      "commit": "6dfd325dceda835dbb2d6519bbd5267a05140e99",
+      "computedHash": "b73d9e375a239b59d883dd787f62ebc1b75191c0b84eb9030f3a5a5f1d534975",
+      "skillPath": "frontend-playbook/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "frontend-ux": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "1b8185b3210198f4c78658e218c1e2c260eef6c5f819beb4247c4281f5529987",
+      "skillPath": "frontend-ux/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "gas": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "d709cc84226f78ba9a488d93755140a9c6e3f3a6549f151e8910fe131678a9f3",
+      "skillPath": "gas/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "indexing": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "6bea9668c81193de404854ca51054cade40bed54777b823db1da17e05de184d3",
+      "skillPath": "indexing/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "l2s": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "31637ed191475ff693c70dfdb6214ed63db47a03195be66d292def3f38d679a5",
+      "skillPath": "l2s/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "noir": {
+      "commit": "6dfd325dceda835dbb2d6519bbd5267a05140e99",
+      "computedHash": "837d539b7021bd7f05168e963d9301432828650b7145273a4140da130032567b",
+      "skillPath": "noir/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "orchestration": {
+      "commit": "6dfd325dceda835dbb2d6519bbd5267a05140e99",
+      "computedHash": "991a432fb5d6da2a9d36648a67777108eb16db351372d9f01dd9313a16072a50",
+      "skillPath": "orchestration/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "protocol": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "123187c7653a6cf579bacd7c18de1609a87861ed1e430830e134c717f7c77cfa",
+      "skillPath": "protocol/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "qa": {
+      "commit": "6dfd325dceda835dbb2d6519bbd5267a05140e99",
+      "computedHash": "8246a67442ee8aadbd3818167cdc442bc1b781d9330606525338e521f08d724a",
+      "skillPath": "qa/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "security": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "7eb9c49a67ed6d2aec2c6fdaf37e02617badfbc78c2d46f2860c8d4a546a6b02",
+      "skillPath": "security/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "ship": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "e766bd4dc055dd1b774902c929f031134d42ffaa2c522b340225474843096153",
+      "skillPath": "ship/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "standards": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "9cc4a645bd774dd162faa9739be04589acbfba23d9a0033ad2d0dd0c7102edfe",
+      "skillPath": "standards/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "testing": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "4f2ef7b26c960c4efca1330fe3af20bf7db6eb3d5938b8bae509015889fd1a20",
+      "skillPath": "testing/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "tools": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "82f9aeb08deee30f8e0b250b32830f5ffdbb5888be3677fc0bc3bf4b20335354",
+      "skillPath": "tools/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "wallets": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "e3c3956ff1d39df18a7711d27fd2ea52fe8ee17787b5ac54319d619fd9ce7f16",
+      "skillPath": "wallets/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    },
+    "why-ethereum": {
+      "commit": "47779e720e99c0d5014c0612a08500bdd565108f",
+      "computedHash": "0e4029469f9fd9d763b81418b258f2b57e6c11b2934809bf96953d07483b8cbc",
+      "skillPath": "why/SKILL.md",
+      "source": "austintgriffith/ethskills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

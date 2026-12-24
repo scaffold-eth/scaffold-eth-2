@@ -1,0 +1,2 @@
+# Vercel builds from Git (GitHub import) read this file instead of the root .vercelignore, so they keep the whole repo.
+# `yarn vercel` reads only the root one.

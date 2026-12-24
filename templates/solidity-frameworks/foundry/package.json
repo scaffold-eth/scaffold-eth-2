@@ -1,0 +1,31 @@
+{
+  "scripts": {
+    "account": "yarn workspace @se-2/foundry account",
+    "account:generate": "yarn workspace @se-2/foundry account:generate",
+    "account:import": "yarn workspace @se-2/foundry account:import",
+    "account:reveal-pk": "yarn workspace @se-2/foundry account:reveal-pk",
+    "chain": "yarn workspace @se-2/foundry chain",
+    "compile": "yarn workspace @se-2/foundry compile",
+    "deploy": "yarn workspace @se-2/foundry deploy",
+    "fork": "yarn workspace @se-2/foundry fork",
+    "format": "yarn workspace @se-2/nextjs format && yarn workspace @se-2/foundry format",
+    "flatten": "yarn workspace @se-2/foundry flatten",
+    "foundry:account": "yarn workspace @se-2/foundry account",
+    "foundry:account-import": "yarn workspace @se-2/foundry account:import",
+    "foundry:clean": "yarn workspace @se-2/foundry clean",
+    "foundry:chain": "yarn workspace @se-2/foundry chain",
+    "foundry:compile": "yarn workspace @se-2/foundry compile",
+    "foundry:deploy": "yarn workspace @se-2/foundry deploy",
+    "foundry:flatten": "yarn workspace @se-2/foundry flatten",
+    "foundry:fork": "yarn workspace @se-2/foundry fork",
+    "foundry:format": "yarn workspace @se-2/foundry format",
+    "foundry:generate": "yarn workspace @se-2/foundry account:generate",
+    "foundry:lint": "yarn workspace @se-2/foundry lint",
+    "foundry:test": "yarn workspace @se-2/foundry test",
+    "foundry:verify": "yarn workspace @se-2/foundry verify",
+    "generate": "yarn workspace @se-2/foundry account:generate",
+    "lint": "yarn workspace @se-2/nextjs lint && yarn workspace @se-2/foundry lint",
+    "test": "yarn workspace @se-2/foundry test",
+    "verify": "yarn workspace @se-2/foundry verify"
+  }
+}

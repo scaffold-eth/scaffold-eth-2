@@ -1,0 +1,32 @@
+{
+  "name": "@se-2/foundry",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "account": "make account",
+    "account:generate": "node scripts-js/generateKeystore.js",
+    "account:import": "node scripts-js/importAccount.js",
+    "account:reveal-pk": "node scripts-js/revealPK.js",
+    "chain": "make chain",
+    "clean": "forge clean",
+    "compile": "make compile",
+    "deploy": "node scripts-js/parseArgs.js",
+    "flatten": "make flatten",
+    "fork": "node scripts-js/fork.js",
+    "format": "make format",
+    "lint": "make lint",
+    "test": "forge test",
+    "verify": "node scripts-js/verify.js",
+    "postinstall": "shx cp -n .env.example .env"
+  },
+  "dependencies": {
+    "dotenv": "~18.0.5",
+    "prettier": "~3.9.9",
+    "qrcode": "~1.5.4",
+    "toml": "~5.0.0",
+    "viem": "~2.57.3"
+  },
+  "devDependencies": {
+    "shx": "^0.4.0"
+  }
+}

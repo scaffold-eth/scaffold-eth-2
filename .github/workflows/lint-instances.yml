@@ -1,0 +1,167 @@
+name: Lint Instances
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        config:
+          [
+            hardhat,
+            foundry,
+            no_solidity_framework,
+            hardhat_with_extension,
+            foundry_with_extension,
+            no_solidity_framework_with_extension,
+          ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set dummy git user
+        run: |
+          git config --global user.name "Dummy User"
+          git config --global user.email "dummy@example.com"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Read cache keys
+        id: keys
+        run: |
+          case "${{ matrix.config }}" in
+            hardhat*) framework=hardhat ;;
+            foundry*) framework=foundry ;;
+            *) framework=none ;;
+          esac
+          {
+            echo "framework=$framework"
+            echo "month=$(date -u +%Y-%m)"
+            echo "week=$(date -u +%G-%V)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Shares Yarn's global package archive cache by framework with E2E while still running an unlocked install every run.
+      # Only push runs on the three base configs save, avoiding PR cache bloat and matrix write races.
+      - name: Restore Yarn packages
+        id: yarn-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}
+          restore-keys: |
+            yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-
+            yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-
+
+      - name: Install Dependencies
+        run: yarn
+
+      - name: Install Foundry
+        if: matrix.config == 'foundry' || matrix.config == 'foundry_with_extension'
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          cache: false
+          version: v1.4.0
+
+      - name: Install foundryup
+        if: matrix.config == 'foundry' || matrix.config == 'foundry_with_extension'
+        run: |
+          curl -L https://foundry.paradigm.xyz -o foundryup-init.sh
+          bash foundryup-init.sh
+          echo "$HOME/.config/.foundry/bin" >> $GITHUB_PATH
+
+      - name: Build
+        run: yarn build
+
+      - name: Install application (Hardhat configuration)
+        if: matrix.config == 'hardhat'
+        run: yarn cli new_project_hardhat -s hardhat
+
+      - name: Install application (Hardhat with extension configuration)
+        if: matrix.config == 'hardhat_with_extension'
+        run: yarn cli new_project_hardhat_with_extension -s hardhat -e scaffold-eth/create-eth-extensions:example
+
+      - name: Install application (Foundry configuration)
+        if: matrix.config == 'foundry'
+        run: |
+          export PATH="$HOME/.config/.foundry/bin:$PATH"
+          yarn cli new_project_foundry -s foundry
+
+      - name: Install application (Foundry with extension configuration)
+        if: matrix.config == 'foundry_with_extension'
+        run: |
+          export PATH="$HOME/.config/.foundry/bin:$PATH"
+          yarn cli new_project_foundry_with_extension -s foundry -e scaffold-eth/create-eth-extensions:example
+
+      - name: Install application (No solidity framework configuration)
+        if: matrix.config == 'no_solidity_framework'
+        run: yarn cli new_project_no_solidity_framework -s none
+
+      - name: Install application (No solidity framework with extension configuration)
+        if: matrix.config == 'no_solidity_framework_with_extension'
+        run: yarn cli new_project_no_solidity_framework_with_extension -s none -e scaffold-eth/create-eth-extensions:example
+
+      - name: Verify agent skills and initial commit
+        working-directory: new_project_${{ matrix.config }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const lock = JSON.parse(fs.readFileSync("skills-lock.json", "utf8"));
+            const lockedSkills = Object.keys(lock.skills ?? {});
+            if (lockedSkills.length === 0) throw new Error("skills-lock.json has no skills");
+            for (const name of lockedSkills) {
+              for (const dir of [".agents/skills", ".claude/skills"]) {
+                const file = `${dir}/${name}/SKILL.md`;
+                if (!fs.statSync(file).isFile()) throw new Error(`Missing ${file}`);
+              }
+            }
+          '
+          agents_count=$(find -L .agents/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
+          claude_count=$(find -L .claude/skills -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)
+          test "$agents_count" -eq "$claude_count"
+          test -z "$(git status --short)"
+
+      - name: Run chain and deploy
+        working-directory: new_project_${{ matrix.config }}
+        if: matrix.config == 'hardhat' || matrix.config == 'foundry' || matrix.config == 'hardhat_with_extension' || matrix.config == 'foundry_with_extension'
+        run: |
+          yarn chain &
+          npx wait-on tcp:8545
+          yarn deploy
+
+      - name: Run linting hardhat package
+        if: matrix.config == 'hardhat' || matrix.config == 'hardhat_with_extension'
+        working-directory: new_project_${{ matrix.config }}
+        run: yarn hardhat:lint --max-warnings=0
+
+      - name: Run linting foundry package
+        if: matrix.config == 'foundry' || matrix.config == 'foundry_with_extension'
+        working-directory: new_project_${{ matrix.config }}
+        run: yarn foundry:lint
+
+      - name: Run linting nextjs package
+        working-directory: new_project_${{ matrix.config }}
+        run: yarn next:lint --max-warnings=0
+
+      - name: Check types nextjs package
+        working-directory: new_project_${{ matrix.config }}
+        run: yarn next:check-types
+
+      - name: Save Yarn packages
+        if: >-
+          github.event_name == 'push' &&
+          steps.yarn-cache.outputs.cache-hit != 'true' &&
+          (matrix.config == 'hardhat' || matrix.config == 'foundry' || matrix.config == 'no_solidity_framework')
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ steps.keys.outputs.framework }}-${{ steps.keys.outputs.month }}-${{ hashFiles('yarn.lock', 'templates/**/package.json') }}-${{ steps.keys.outputs.week }}

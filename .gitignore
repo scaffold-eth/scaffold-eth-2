@@ -1,5 +1,7 @@
-# dependencies
-node_modules
+/dist
+
+# Dependency directories
+node_modules/
 
 # yarn
 .yarn/*
@@ -9,15 +11,11 @@ node_modules
 !.yarn/sdks
 !.yarn/versions
 
-# eslint
-.eslintcache
-
-# misc
+# macos files
 .DS_Store
 
-# IDE
-.vscode
-.idea
+# External extensions development folder
+externalExtensions/
 
-# cli
-dist
+# Output of `yarn verify:e2e`
+/e2e-out
