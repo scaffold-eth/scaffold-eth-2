@@ -37,7 +37,7 @@ export type BaseConfig = {
 
 export type ScaffoldConfig = BaseConfig ${extraConfigTypeName[0] ? `& ${extraConfigTypeName[0]}` : ''};
 
-export const DEFAULT_ALCHEMY_API_KEY = "IZYEU2cWBgnFmgiTAgpWD";
+export const DEFAULT_ALCHEMY_API_KEY = "alch_POFG1pxL3l8M1WB7WHNS-";
 
 const scaffoldConfig = ${stringify(finalConfig, {
   targetNetworks: "The networks on which your DApp is live",
