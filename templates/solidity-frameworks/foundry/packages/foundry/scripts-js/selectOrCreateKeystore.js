@@ -1,8 +1,9 @@
 import { readdirSync, existsSync } from "fs";
+import { homedir } from "os";
 import { join } from "path";
-import { spawnSync, spawn } from "child_process";
 import readline from "readline";
 import { fileURLToPath } from "url";
+import { createPasswordKeystore } from "./generateKeystore.js";
 
 async function selectOrCreateKeystore() {
   // Create readline interface only when function is called
@@ -11,11 +12,11 @@ async function selectOrCreateKeystore() {
     output: process.stdout,
   });
 
-  const keystorePath = join(process.env.HOME, ".foundry", "keystores");
+  const keystorePath = join(homedir(), ".foundry", "keystores");
 
   try {
     const keystores = existsSync(keystorePath)
-      ? readdirSync(keystorePath).filter(keystore => keystore !== "scaffold-eth-default")
+      ? readdirSync(keystorePath).filter(keystore => keystore.toLowerCase() !== "scaffold-eth-default")
       : [];
 
     if (keystores.length === 0) {
@@ -38,51 +39,16 @@ async function selectOrCreateKeystore() {
     const selection = parseInt(answer);
 
     if (selection === 0) {
-      const newWalletResult = spawnSync("cast", ["wallet", "new"], {
-        encoding: "utf-8",
-      });
-
-      if (newWalletResult.error || newWalletResult.status !== 0) {
-        console.error("\n❌ Error generating new wallet:", newWalletResult.stderr || newWalletResult.error);
-        process.exit(1);
-      }
-
-      const privateKey = newWalletResult.stdout
-        .split("\n")
-        .find(line => line.includes("Private key:"))
-        ?.split(":")[1]
-        ?.trim();
-
-      if (!privateKey) {
-        console.error("\n❌ Could not extract private key from output");
-        process.exit(1);
-      }
-
       const keystoreName = await new Promise(resolve => {
         rl.question("\nEnter name for new keystore: ", resolve);
       });
-
-      // Close readline before spawning process with inherited stdio
+      // Close readline before cast reads the password from the terminal
       rl.close();
 
-      return new Promise((resolve, reject) => {
-        const importProcess = spawn("cast", ["wallet", "import", keystoreName, "--private-key", privateKey], {
-          stdio: "inherit",
-        });
-
-        importProcess.on("close", code => {
-          if (code === 0) {
-            console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
-            console.log(
-              `\nTIP: Use \`yarn account\` and select \`${keystoreName}\` keystore to check if the address is funded.`,
-            );
-            process.exit(0);
-          } else {
-            console.error("\n❌ Error importing keystore");
-            reject(new Error("Import failed"));
-          }
-        });
-      });
+      const name = await createPasswordKeystore(keystoreName);
+      console.log("\n💰 Fund the address and re-run the deploy command to use this keystore.");
+      console.log(`\nTIP: Use \`yarn account\` and select \`${name}\` keystore to check if the address is funded.`);
+      process.exit(0);
     }
 
     if (isNaN(selection) || selection < 1 || selection > keystores.length) {
@@ -105,7 +71,7 @@ async function selectOrCreateKeystore() {
 
 // Run the selection if this script is called directly
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  selectKeystore()
+  selectOrCreateKeystore()
     .then(keystore => {
       console.log("\n🔑 Selected keystore:", keystore);
     })
