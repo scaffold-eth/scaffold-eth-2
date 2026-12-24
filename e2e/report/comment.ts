@@ -1,4 +1,4 @@
-import { KNOWN_FAILURES } from "../known-failures.ts";
+import { KNOWN_FAILURES, type KnownFailure } from "../known-failures.ts";
 import {
   type CheckResult,
   CLS_LIMIT,
@@ -141,12 +141,12 @@ const failures = ({ results, screenshotUrl }: CommentInput): string[] => {
 
 const theRun = (runUrl: string | undefined) => (runUrl ? `the [workflow run](${runUrl})` : "the workflow run");
 
-const knownFailures = ({ results, screenshotUrl, runUrl }: CommentInput): string[] => {
+const knownFailures = ({ results, screenshotUrl, runUrl }: CommentInput, listed: KnownFailure[]): string[] => {
   const known = checksWith(results, "known");
   if (known.length === 0) return [];
   const summary = `⚠️ ${known.length} known ${known.length === 1 ? "failure" : "failures"} on <code>main</code>, not counted`;
   const blocks = known.slice(0, MAX_KNOWN_SHOWN).map(({ flavor, check }) => {
-    const entry = KNOWN_FAILURES.find(candidate => candidate.check === check.id);
+    const entry = listed.find(candidate => candidate.check === check.id);
     const reason = entry
       ? `${entry.reason} Measured when listed: ${entry.measured}`
       : "Not a known failure on `main`: the change under review adds this exception.";
@@ -212,12 +212,12 @@ const footer = ({ sha, runUrl }: CommentInput) =>
 
 const join = (sections: string[]) => `${sections.join("\n\n")}\n`;
 
-export const renderComment = (input: CommentInput): string => {
+export const renderComment = (input: CommentInput, listedFailures = KNOWN_FAILURES): string => {
   const top = [MARKER, ...headline(input), summaryTable(input)];
   const comment = join([
     ...top,
     ...failures(input),
-    ...knownFailures(input),
+    ...knownFailures(input, listedFailures),
     ...beforeAndAfter(input),
     ...gallery(input),
     footer(input),

@@ -70,11 +70,16 @@ test("a known failure is listed with the reason main documents, what was measure
     screenshot: "known-layout-debug-mobile.png",
   });
   const hardhat = results("hardhat", { checks: [known], screenshots: ["known-layout-debug-mobile.png"] });
-  const comment = renderComment(input({ results: { hardhat } }));
+  const listed = {
+    check: "layout.debug-mobile",
+    ceilings: { pageWidth: 415 },
+    measured: "400px wide in a 390px viewport.",
+    reason: "A hidden tooltip reaches past the screen.",
+  };
+  const comment = renderComment(input({ results: { hardhat } }), [listed]);
   const folded = comment.slice(comment.indexOf("<details>"), comment.indexOf("</details>"));
   assert.ok(folded.includes("**Hardhat · `layout.debug-mobile`**"));
-  assert.ok(folded.includes("The hidden `Multiply by 1e18 (wei)` tooltip of @scaffold-ui/debug-contracts"));
-  assert.ok(folded.includes("Measured when listed: CLS 0.502"));
+  assert.ok(folded.includes(`${listed.reason} Measured when listed: ${listed.measured}`));
   assert.ok(folded.includes("```text\nthe page is 400px wide\n```"));
   assert.ok(folded.includes('<img src="https://img.test/pr-7/hardhat/known-layout-debug-mobile.png"'));
 });

@@ -1,7 +1,7 @@
 "use client";
 
 // @refresh reset
-import { Contract } from "@scaffold-ui/debug-contracts";
+import { Contract, ContractSkeleton } from "@scaffold-ui/debug-contracts";
 import { useDeployedContractInfo } from "~~/hooks/scaffold-eth";
 import { useTargetNetwork } from "~~/hooks/scaffold-eth/useTargetNetwork";
 import { ContractName } from "~~/utils/scaffold-eth/contract";
@@ -18,11 +18,7 @@ export const ContractUI = ({ contractName }: ContractUIProps) => {
   const { data: deployedContractData, isLoading: deployedContractLoading } = useDeployedContractInfo({ contractName });
 
   if (deployedContractLoading) {
-    return (
-      <div className="mt-14">
-        <span className="loading loading-spinner loading-lg"></span>
-      </div>
-    );
+    return <ContractSkeleton />;
   }
 
   if (!deployedContractData) {

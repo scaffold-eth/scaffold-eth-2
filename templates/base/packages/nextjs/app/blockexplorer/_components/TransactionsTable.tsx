@@ -5,9 +5,18 @@ import { useTargetNetwork } from "~~/hooks/scaffold-eth/useTargetNetwork";
 import { TransactionWithFunction } from "~~/utils/scaffold-eth";
 import { TransactionsTableProps } from "~~/utils/scaffold-eth/";
 
-export const TransactionsTable = ({ blocks, transactionReceipts }: TransactionsTableProps) => {
+export const TransactionsTable = ({ blocks, transactionReceipts, isLoading }: TransactionsTableProps) => {
   const { targetNetwork } = useTargetNetwork();
   const hasTransactions = blocks.some(block => block.transactions.length > 0);
+
+  if (isLoading) {
+    return (
+      // Fills the screen, so the footer doesn't jump when the transactions appear
+      <div className="flex justify-center items-start min-h-screen pt-8">
+        <span className="loading loading-spinner loading-lg"></span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex justify-center px-4 md:px-0">
