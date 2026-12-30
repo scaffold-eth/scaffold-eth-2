@@ -20,6 +20,7 @@ export const BURNER_KEY_OPTIONS = { storage: "local" } as const;
 const burnerWallet: CreateConnectorFn = config =>
   Object.assign(devWallet({ ...BURNER_KEY_OPTIONS, allowLiveNetworks: burnerWalletMode === "allNetworks" })(config), {
     name: "Burner Wallet",
+    icon: "/burner-wallet.svg",
   });
 
 /**

@@ -2,9 +2,8 @@ import { useEffect, useRef } from "react";
 import { warmUp } from "@cropskit/core/pairing";
 import type { ConnectDialog, ConnectView } from "@cropskit/react";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeftIcon, CheckCircleIcon, FireIcon, WalletIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CheckCircleIcon, WalletIcon } from "@heroicons/react/24/outline";
 import { useCopyToClipboard } from "~~/hooks/scaffold-eth";
-import { BURNER_WALLET_ID } from "~~/services/web3/wagmiConnectors";
 
 type PickerView = Extract<ConnectView, { name: "picker" }>;
 
@@ -22,10 +21,9 @@ const TITLES: Record<ConnectView["name"], string> = {
 
 const ROW_CLASS_NAME = "btn btn-lg w-full justify-start gap-3 px-3 text-base font-medium";
 
-const Icon = ({ id, icon }: { id: string; icon?: string }) => {
-  if (id === BURNER_WALLET_ID) return <FireIcon className="h-8 w-8 p-1 text-error" />;
+const Icon = ({ icon }: { icon?: string }) => {
   if (!icon) return <WalletIcon className="h-8 w-8 p-1" />;
-  // Wallets provide their icon as a data URI, which nextJS Image doesn't optimize
+  // Most wallets provide their icon as a data URI, which nextJS Image doesn't optimize
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={icon.trim()} width={32} height={32} className="rounded-lg" alt="" />;
 };
@@ -45,7 +43,7 @@ const Picker = ({ view, dialog }: { view: PickerView; dialog: ConnectDialog }) =
           href={href}
           onClick={() => dialog.follow(wallet.id)}
         >
-          <Icon id={wallet.id} icon={wallet.icon} />
+          <Icon icon={wallet.icon} />
           {wallet.name}
         </a>
       ))
@@ -61,7 +59,7 @@ const Picker = ({ view, dialog }: { view: PickerView; dialog: ConnectDialog }) =
           onFocus={() => warmUp(connector)}
           onClick={() => dialog.choose(connector)}
         >
-          <Icon id={connector.id} icon={connector.icon} />
+          <Icon icon={connector.icon} />
           {connector.name}
           {isRecent && <span className="badge badge-sm badge-primary ml-auto">Recent</span>}
         </button>
