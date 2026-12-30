@@ -1,7 +1,7 @@
 import { stringify, withDefaults } from "../../../../utils.js";
 
 const defaultProviders = {
-  // <WalletSession /> restores the last used wallet instead of wagmi
+  // <CropsKitSession /> restores the last used wallet instead of wagmi
   WagmiProvider: { config: "$$wagmiConfig$$", reconnectOnMount: false },
   QueryClientProvider: { client: "$$queryClient$$" },
 };
@@ -26,13 +26,13 @@ const contents = ({ preContent, globalClassNames, extraProviders, overrideProvid
 
   return `"use client";
 
+import { CropsKitSession } from "@cropskit/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
 import { Toaster } from "react-hot-toast";
 import { WagmiProvider } from "wagmi";
 import { Footer } from "~~/components/Footer";
 import { Header } from "~~/components/Header";
-import { WalletSession } from "~~/services/web3/WalletSession";
 import { wagmiConfig } from "~~/services/web3/wagmiConfig";
 ${preContent[0] || ''}
 
@@ -61,7 +61,7 @@ const queryClient = new QueryClient({
 export const ScaffoldEthAppWithProviders = ({ children }: { children: React.ReactNode }) => {
   return (
     ${providerOpeningTags}
-      <WalletSession />
+      <CropsKitSession />
       <ProgressBar height="3px" color="#2299dd" />
       <ScaffoldEthApp>{children}</ScaffoldEthApp>
     ${providerClosingTags}

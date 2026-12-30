@@ -19,7 +19,7 @@ const TITLES: Record<ConnectView["name"], string> = {
   connected: "Connected",
 };
 
-const ROW_CLASS_NAME = "btn btn-lg w-full justify-start gap-3 px-3 text-base font-medium";
+const ROW_CLASS_NAME = "btn btn-lg w-full justify-start gap-3 px-3 text-left text-base font-medium";
 
 const Icon = ({ icon }: { icon?: string }) => {
   if (!icon) return <WalletIcon className="h-8 w-8 p-1" />;
@@ -28,26 +28,44 @@ const Icon = ({ icon }: { icon?: string }) => {
   return <img src={icon.trim()} width={32} height={32} className="rounded-lg" alt="" />;
 };
 
+const WalletAppLinks = ({ view, dialog }: { view: PickerView; dialog: ConnectDialog }) => {
+  if (view.links.length === 0) return null;
+
+  // On a computer the links wait for this click, so that opening the modal doesn't contact WalletConnect
+  if (view.linksStatus === "idle") {
+    return (
+      <button className={ROW_CLASS_NAME} type="button" onClick={() => dialog.setOpen(true)}>
+        <Icon />
+        Open a wallet app
+      </button>
+    );
+  }
+
+  if (view.linksStatus === "failed") {
+    return (
+      <button className="btn btn-outline w-full" type="button" onClick={dialog.retry}>
+        Couldn&apos;t prepare wallet apps. Try again
+      </button>
+    );
+  }
+
+  // Real links that are ready before the tap, because Safari doesn't open apps from anything else
+  return view.links.map(({ wallet, href }) => (
+    <a
+      key={wallet.id}
+      className={`${ROW_CLASS_NAME} ${href ? "" : "btn-disabled"}`}
+      href={href}
+      onClick={() => dialog.follow(wallet.id)}
+    >
+      <Icon icon={wallet.icon} />
+      {wallet.name}
+    </a>
+  ));
+};
+
 const Picker = ({ view, dialog }: { view: PickerView; dialog: ConnectDialog }) => (
   <>
-    {view.linksStatus === "failed" ? (
-      <button className="btn btn-outline w-full" type="button" onClick={dialog.retry}>
-        Couldn&apos;t prepare mobile wallets. Try again
-      </button>
-    ) : (
-      // Real links that are ready before the tap, because Safari doesn't open apps from anything else
-      view.links.map(({ wallet, href }) => (
-        <a
-          key={wallet.id}
-          className={`${ROW_CLASS_NAME} ${href ? "" : "btn-disabled"}`}
-          href={href}
-          onClick={() => dialog.follow(wallet.id)}
-        >
-          <Icon icon={wallet.icon} />
-          {wallet.name}
-        </a>
-      ))
-    )}
+    <WalletAppLinks view={view} dialog={dialog} />
     {view.groups
       .flatMap(({ wallets }) => wallets)
       .map(({ connector, isRecent }) => (

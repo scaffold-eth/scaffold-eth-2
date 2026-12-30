@@ -18,10 +18,16 @@ export const BURNER_WALLET_ID = "devWallet";
 export const BURNER_KEY_OPTIONS = { storage: "local" } as const;
 
 const burnerWallet: CreateConnectorFn = config =>
-  Object.assign(devWallet({ ...BURNER_KEY_OPTIONS, allowLiveNetworks: burnerWalletMode === "allNetworks" })(config), {
-    name: "Burner Wallet",
-    icon: "/burner-wallet.svg",
-  });
+  Object.assign(
+    devWallet({
+      ...BURNER_KEY_OPTIONS,
+      name: "Burner Wallet",
+      // Only for local apps: with it, the burner isn't restored on a live network after a reload
+      autoConnect: burnerWalletMode !== "allNetworks",
+      allowLiveNetworks: burnerWalletMode === "allNetworks",
+    })(config),
+    { icon: "/burner-wallet.svg" },
+  );
 
 /**
  * wagmi connectors for the wagmi context.
@@ -36,7 +42,6 @@ export const wagmiConnectors = () => [
 ];
 
 /**
- * Wallet apps that phones can open directly, through WalletConnect.
- * Without `desktopLink`, because a link on desktop contacts WalletConnect as soon as the modal opens.
+ * Wallet apps that a link can open directly, through WalletConnect. On a computer, only Ledger has one.
  */
-export const mobileWallets = [metaMask, rainbow, { ...ledger, desktopLink: undefined }];
+export const mobileWallets = [metaMask, rainbow, ledger];
