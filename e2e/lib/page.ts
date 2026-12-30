@@ -64,7 +64,7 @@ export const copiedTexts = (): string[] => {
 
 export const isSettled = (): boolean =>
   document.querySelector("[data-rht-toaster] > *") === null &&
-  // Ignore scroll-driven animations (daisyUI on <html>) and infinite loops (RainbowKit modal).
+  // Ignore scroll-driven animations (daisyUI on <html>) and infinite loops (loading spinners).
   document
     .getAnimations()
     .every(

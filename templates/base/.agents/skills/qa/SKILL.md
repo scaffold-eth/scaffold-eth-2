@@ -9,7 +9,7 @@ Read the code, then click through every flow — with no wallet, with a wallet o
 
 ## Wallet and action flow
 
-- Disconnected state renders a **Connect Wallet button** (`RainbowKitCustomConnectButton`), never a paragraph telling the user to connect. This is the single most common miss.
+- Disconnected state renders a **Connect Wallet button** (`ConnectButton`), never a paragraph telling the user to connect. This is the single most common miss.
 - Wrong network turns the **primary CTA itself** into a "Switch to [chain]" button. The header's `WrongNetworkDropdown` is not enough — without a branch in the action slot, the user clicks Approve on the wrong chain and eats a silent wagmi error.
 - One primary action at a time: Connect → Switch → Approve → Action. Approve and Action are never both live; which one renders is driven by the current allowance.
 - Writes go through `useScaffoldWriteContract`. Raw wagmi `useWriteContract` outside scaffold internals resolves at the wallet signature, not at confirmation.

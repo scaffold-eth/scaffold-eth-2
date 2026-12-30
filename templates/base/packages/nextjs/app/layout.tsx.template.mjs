@@ -10,7 +10,6 @@ const contents = ({ preContent, metadataOverrides, htmlClassNames }) => {
   const htmlClassName = htmlClassNames.filter(Boolean).join(" ");
 
   return `
-import "@rainbow-me/rainbowkit/styles.css";
 import "@scaffold-ui/components/styles.css";
 import { ThemeProvider } from "next-themes";
 import { ScaffoldEthAppWithProviders } from "~~/components/ScaffoldEthAppWithProviders";

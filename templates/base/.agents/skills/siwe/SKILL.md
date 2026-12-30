@@ -181,7 +181,7 @@ useEffect(() => {
 
 Ignore the mount-time session response once `signIn` or `signOut` has run (e.g. with a counter in a ref), or a slow fetch overwrites the newer state.
 
-**Alternative:** RainbowKit (already in SE-2) has a built-in SIWE flow — [`RainbowKitAuthenticationProvider` + `createAuthenticationAdapter`](https://rainbowkit.com/docs/custom-authentication) — that prompts for the signature right after connecting. It calls the same nonce/verify/session routes; wire it in `components/ScaffoldEthAppWithProviders.tsx` if the user prefers that UX.
+**Alternative:** cropskit (already in SE-2) has a [`useSiwe`](https://cropskit.vercel.app/docs/guides/sign-in-with-ethereum) hook in `@cropskit/react/siwe` that builds the message and tracks the session, and signs out when the wallet disconnects or switches accounts. Its adapter calls the same nonce/verify/session routes.
 
 ## Done When
 

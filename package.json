@@ -35,7 +35,7 @@
     "hardhat",
     "foundry",
     "viem",
-    "rainbowkit"
+    "cropskit"
   ],
   "license": "MIT",
   "devDependencies": {

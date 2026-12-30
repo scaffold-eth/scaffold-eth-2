@@ -31,7 +31,7 @@ ${
   return `
 "use client";
 
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 import { Address } from "@scaffold-ui/components";
 import Link from "next/link";
 import { BugAntIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
@@ -39,7 +39,7 @@ import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 ${preContent[0] || ''}
 
 const Home = () => {
-  const { address: connectedAddress } = useAccount();
+  const { address: connectedAddress } = useConnection();
   const { targetNetwork } = useTargetNetwork();
 
   return (

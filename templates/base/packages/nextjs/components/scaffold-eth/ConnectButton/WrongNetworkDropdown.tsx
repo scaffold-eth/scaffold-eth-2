@@ -1,9 +1,9 @@
 import { NetworkOptions } from "./NetworkOptions";
-import { useDisconnect } from "wagmi";
+import { useDisconnectWallet } from "@cropskit/react";
 import { ArrowLeftEndOnRectangleIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 
 export const WrongNetworkDropdown = () => {
-  const { disconnect } = useDisconnect();
+  const disconnect = useDisconnectWallet();
 
   return (
     <div className="dropdown dropdown-end mr-2">
