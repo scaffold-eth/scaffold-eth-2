@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useNetworkSwitch } from "@cropskit/react";
 import { useTheme } from "next-themes";
 import { ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
@@ -12,13 +11,11 @@ type NetworkOptionsProps = {
 };
 
 export const NetworkOptions = ({ hidden = false }: NetworkOptionsProps) => {
-  const { state, current, switchTo } = useNetworkSwitch();
+  const { state, current, switchTo } = useNetworkSwitch({
+    onError: error => notification.error(error.message),
+  });
   const { resolvedTheme } = useTheme();
   const isDarkMode = resolvedTheme === "dark";
-
-  useEffect(() => {
-    if (state.status === "failed") notification.error(state.error.message);
-  }, [state]);
 
   return (
     <>

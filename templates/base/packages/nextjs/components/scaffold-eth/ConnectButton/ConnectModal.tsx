@@ -34,7 +34,7 @@ const WalletAppLinks = ({ view, dialog }: { view: PickerView; dialog: ConnectDia
   // On a computer the links wait for this click, so that opening the modal doesn't contact WalletConnect
   if (view.linksStatus === "idle") {
     return (
-      <button className={ROW_CLASS_NAME} type="button" onClick={() => dialog.setOpen(true)}>
+      <button className={ROW_CLASS_NAME} type="button" onClick={dialog.prepareLinks}>
         <Icon />
         Open a wallet app
       </button>

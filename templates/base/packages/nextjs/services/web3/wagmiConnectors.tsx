@@ -4,7 +4,7 @@ import { safeWallet } from "@cropskit/safe";
 import { walletConnectWallet } from "@cropskit/walletconnect";
 import { ledger, metaMask, rainbow } from "@cropskit/walletconnect/catalog";
 import * as chains from "viem/chains";
-import { type CreateConnectorFn, injected } from "wagmi";
+import { injected } from "wagmi";
 import scaffoldConfig, { type ScaffoldConfig } from "~~/scaffold.config";
 
 const { burnerWalletMode, targetNetworks } = scaffoldConfig as ScaffoldConfig;
@@ -17,17 +17,13 @@ export const BURNER_WALLET_ID = "devWallet";
 // Keeps the burner's private key in localStorage, so the account survives closing the tab
 export const BURNER_KEY_OPTIONS = { storage: "local" } as const;
 
-const burnerWallet: CreateConnectorFn = config =>
-  Object.assign(
-    devWallet({
-      ...BURNER_KEY_OPTIONS,
-      name: "Burner Wallet",
-      // Only for local apps: with it, the burner isn't restored on a live network after a reload
-      autoConnect: burnerWalletMode !== "allNetworks",
-      allowLiveNetworks: burnerWalletMode === "allNetworks",
-    })(config),
-    { icon: "/burner-wallet.svg" },
-  );
+const burnerWallet = devWallet({
+  ...BURNER_KEY_OPTIONS,
+  name: "Burner Wallet",
+  icon: "/burner-wallet.svg",
+  autoConnect: true, // on a first visit, and only on a local chain
+  allowLiveNetworks: burnerWalletMode === "allNetworks",
+});
 
 /**
  * wagmi connectors for the wagmi context.
