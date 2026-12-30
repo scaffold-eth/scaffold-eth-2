@@ -87,7 +87,7 @@ const contents = ({
 > [!NOTE]
 > 🤖 Scaffold-ETH 2 is AI-ready! It has everything agents need to build on Ethereum. Check \`.agents/\`, \`.claude/\`, \`.opencode\` or \`.cursor/\` for more info.
 
-⚙️ Built using NextJS, RainbowKit, ${
+⚙️ Built using NextJS, cropskit, ${
     Boolean(solidityFramework[0]) ? upperCaseFirstLetter(solidityFramework[0]) + ", " : ""
   }Wagmi, Viem, and Typescript.
 ${

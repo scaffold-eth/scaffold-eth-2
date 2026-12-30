@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MutateOptions } from "@tanstack/react-query";
 import { Abi, ExtractAbiFunctionNames } from "abitype";
-import { Config, useAccount, useConfig, useWriteContract } from "wagmi";
+import { Config, useConfig, useConnection, useWriteContract } from "wagmi";
 import { WriteContractErrorType, WriteContractReturnType } from "wagmi/actions";
 import { WriteContractVariables } from "wagmi/query";
 import { useSelectedNetwork } from "~~/hooks/scaffold-eth";
@@ -49,7 +49,7 @@ export function useScaffoldWriteContract<TContractName extends ContractName>({
 }: UseScaffoldWriteConfig<TContractName>): ScaffoldWriteContractReturnType<TContractName> {
   const wagmiConfig = useConfig();
 
-  const { chain: accountChain } = useAccount();
+  const { chain: accountChain } = useConnection();
   const writeTx = useTransactor();
   const [isMining, setIsMining] = useState(false);
 
@@ -102,7 +102,7 @@ export function useScaffoldWriteContract<TContractName extends ContractName>({
       }
 
       const makeWriteWithParams = () =>
-        wagmiContractWrite.writeContractAsync(
+        wagmiContractWrite.mutateAsync(
           writeContractObject,
           mutateOptions as
             | MutateOptions<
@@ -141,7 +141,7 @@ export function useScaffoldWriteContract<TContractName extends ContractName>({
       return;
     }
 
-    wagmiContractWrite.writeContract(
+    wagmiContractWrite.mutate(
       {
         abi: deployedContractData.abi as Abi,
         address: deployedContractData.address,

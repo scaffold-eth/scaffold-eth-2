@@ -97,6 +97,13 @@ export const wallet = async (session: Session) => {
     );
   });
 
+  await session.check("wallet.stay-disconnected", async () => {
+    await browser.open(session.url("/"));
+    await browser.waitFor("the Connect Wallet button", visibleTexts, ["button"], texts =>
+      texts.includes("Connect Wallet"),
+    );
+  });
+
   await session.check("wallet.connect-modal", async () => {
     await browser.click({ role: "button", name: "Connect Wallet" });
     await browser.waitForText(["Connect a Wallet", "Burner Wallet"]);
@@ -104,7 +111,7 @@ export const wallet = async (session: Session) => {
   });
 
   await session.check("wallet.reconnect", async () => {
-    await browser.click({ role: "button", name: "Burner Wallet" });
+    await browser.click({ role: "button", name: "Burner Wallet Recent" });
     await browser.waitFor("the same burner address in the header", visibleTexts, ["summary"], texts =>
       texts.includes(session.shortBurner),
     );

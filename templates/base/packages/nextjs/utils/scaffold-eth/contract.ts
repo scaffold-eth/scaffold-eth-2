@@ -25,7 +25,12 @@ import {
   toHex,
 } from "viem";
 import { Config, UseReadContractParameters, UseWatchContractEventParameters, UseWriteContractParameters } from "wagmi";
-import { WriteContractParameters, WriteContractReturnType, simulateContract } from "wagmi/actions";
+import {
+  SimulateContractParameters,
+  WriteContractParameters,
+  WriteContractReturnType,
+  simulateContract,
+} from "wagmi/actions";
 import { WriteContractVariables } from "wagmi/query";
 import deployedContractsData from "~~/contracts/deployedContracts";
 import externalContractsData from "~~/contracts/externalContracts";
@@ -403,7 +408,7 @@ export const simulateContractWriteAndNotifyError = async ({
   chainId: AllowedChainIds;
 }) => {
   try {
-    await simulateContract(wagmiConfig, params);
+    await simulateContract(wagmiConfig, params as SimulateContractParameters);
   } catch (error) {
     const parsedError = getParsedErrorWithAllAbis(error, chainId);
 

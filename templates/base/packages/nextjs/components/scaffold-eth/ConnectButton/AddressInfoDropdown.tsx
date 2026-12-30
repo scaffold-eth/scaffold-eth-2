@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { NetworkOptions } from "./NetworkOptions";
+import { useDisconnectWallet } from "@cropskit/react";
 import { Address, getAddress } from "viem";
-import { useAccount, useDisconnect } from "wagmi";
+import { useConnection } from "wagmi";
 import {
   ArrowLeftEndOnRectangleIcon,
   ArrowTopRightOnSquareIcon,
@@ -14,28 +15,26 @@ import {
 } from "@heroicons/react/24/outline";
 import { BlockieAvatar } from "~~/components/scaffold-eth";
 import { useCopyToClipboard, useOutsideClick } from "~~/hooks/scaffold-eth";
+import { BURNER_WALLET_ID } from "~~/services/web3/wagmiConnectors";
 import { getTargetNetworks } from "~~/utils/scaffold-eth";
-import { isENS } from "~~/utils/scaffold-eth/common";
-
-const BURNER_WALLET_ID = "burnerWallet";
 
 const allowedNetworks = getTargetNetworks();
 
 type AddressInfoDropdownProps = {
   address: Address;
   blockExplorerAddressLink: string | undefined;
-  displayName: string;
-  ensAvatar?: string;
+  ensName?: string | null;
+  ensAvatar?: string | null;
 };
 
 export const AddressInfoDropdown = ({
   address,
+  ensName,
   ensAvatar,
-  displayName,
   blockExplorerAddressLink,
 }: AddressInfoDropdownProps) => {
-  const { disconnect } = useDisconnect();
-  const { connector } = useAccount();
+  const disconnect = useDisconnectWallet();
+  const { connector } = useConnection();
   const checkSumAddress = getAddress(address);
 
   const { copyToClipboard: copyAddressToClipboard, isCopiedToClipboard: isAddressCopiedToClipboard } =
@@ -54,9 +53,7 @@ export const AddressInfoDropdown = ({
     <details ref={dropdownRef} className="dropdown dropdown-end leading-3">
       <summary className="btn btn-secondary btn-sm pl-0 pr-2 dropdown-toggle gap-0 h-auto!">
         <BlockieAvatar address={checkSumAddress} size={30} ensImage={ensAvatar} />
-        <span className="ml-2 mr-1">
-          {isENS(displayName) ? displayName : checkSumAddress.slice(0, 6) + "..." + checkSumAddress.slice(-4)}
-        </span>
+        <span className="ml-2 mr-1">{ensName || checkSumAddress.slice(0, 6) + "..." + checkSumAddress.slice(-4)}</span>
         <ChevronDownIcon className="h-6 w-4 ml-2 sm:ml-0" />
       </summary>
       <ul className="dropdown-content menu z-2 p-2 mt-2 shadow-lg bg-base-200 gap-1">

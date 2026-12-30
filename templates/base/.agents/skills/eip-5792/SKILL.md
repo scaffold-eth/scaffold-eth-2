@@ -23,9 +23,9 @@ This skill assumes a Scaffold-ETH 2 project (`packages/nextjs/scaffold.config.ts
 ## Detecting Wallet Support
 
 ```tsx
-import { useAccount, useCapabilities } from "wagmi";
+import { useCapabilities, useConnection } from "wagmi";
 
-const { address, chainId } = useAccount();
+const { address, chainId } = useConnection();
 // isSuccess: the wallet answered wallet_getCapabilities, i.e. it supports EIP-5792
 const { isSuccess: isEIP5792Wallet, data: walletCapabilities } = useCapabilities({ account: address });
 

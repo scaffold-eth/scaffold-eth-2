@@ -1,10 +1,9 @@
 import { useRef } from "react";
-import { rainbowkitBurnerWallet } from "burner-connector";
+import { exportDevPrivateKey } from "@cropskit/dev";
 import { ShieldExclamationIcon } from "@heroicons/react/24/outline";
 import { useCopyToClipboard } from "~~/hooks/scaffold-eth";
+import { BURNER_KEY_OPTIONS } from "~~/services/web3/wagmiConnectors";
 import { getParsedError, notification } from "~~/utils/scaffold-eth";
-
-const BURNER_WALLET_PK_KEY = "burnerWallet.pk";
 
 export const RevealBurnerPKModal = () => {
   const { copyToClipboard, isCopiedToClipboard } = useCopyToClipboard();
@@ -12,10 +11,7 @@ export const RevealBurnerPKModal = () => {
 
   const handleCopyPK = async () => {
     try {
-      const storage = rainbowkitBurnerWallet.useSessionStorage ? sessionStorage : localStorage;
-      const burnerPK = storage?.getItem(BURNER_WALLET_PK_KEY);
-      if (!burnerPK) throw new Error("Burner wallet private key not found");
-      await copyToClipboard(burnerPK);
+      await copyToClipboard(exportDevPrivateKey(BURNER_KEY_OPTIONS));
       notification.success("Burner wallet private key copied to clipboard");
     } catch (e) {
       const parsedError = getParsedError(e);
